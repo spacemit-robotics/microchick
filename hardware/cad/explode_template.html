@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<title>带屏参考结构 · 上下分壳</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#24272c;color:#ddd;
+  font:13px -apple-system,"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif}
+#ui{position:absolute;top:10px;left:10px;width:260px;background:rgba(32,35,40,.9);padding:10px 12px;
+  border-radius:8px;max-height:calc(100% - 40px);overflow:auto;box-shadow:0 2px 10px rgba(0,0,0,.4)}
+#ui h3{margin:0 0 8px;font-size:15px;color:#f5d36b}
+#ui label{display:block;margin:8px 0 2px}
+#ui input[type=range]{width:100%}
+#ui .g label{margin:3px 0}
+.row{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:4px}
+button{background:#3b4048;color:#eee;border:1px solid #59606b;border-radius:5px;padding:4px 8px;cursor:pointer}
+button:hover{background:#4a515c}
+select{background:#3b4048;color:#eee;border:1px solid #59606b;border-radius:4px}
+.hint{margin-top:10px;color:#9aa0a8;font-size:12px;line-height:1.5}
+#info{position:absolute;bottom:10px;left:10px;max-width:640px;background:rgba(32,35,40,.92);padding:8px 12px;
+  border-radius:8px;line-height:1.5}
+</style>
+<script type="importmap">
+{"imports":{"three":"data:text/javascript;base64,__THREE__",
+"three/addons/controls/OrbitControls.js":"data:text/javascript;base64,__ORBIT__"}}
+</script>
+</head>
+<body>
+<div id="ui">
+  <h3>带屏参考结构 · 上下分壳</h3>
+  <div class="row">
+    <button id="bAsm">装配好</button><button id="bExp">爆炸</button><button id="bPlay">动画</button>
+  </div>
+  <div class="row">
+    <button id="bCut">剖开看内部</button><button id="bShell">隐藏外壳</button><button id="bView">回到默认视角</button>
+  </div>
+  <label>爆炸 <span id="vExp">0%</span></label><input id="sExp" type="range" min="0" max="100" value="0">
+  <label>外壳透明度 <span id="vOp">100%</span></label><input id="sOp" type="range" min="0" max="100" value="100">
+  <label>剖切
+    <select id="cAx"><option value="">不剖</option><option value="y">左右（y）</option>
+      <option value="x">前后（x）</option><option value="z">上下（z）</option></select>
+    <input type="checkbox" id="cFlip">留另一半</label>
+  <input id="sCut" type="range" min="-250" max="250" value="0"><div>剖切位置 <span id="vCut">0</span> mm</div>
+  <label>显示</label><div class="g" id="groups"></div>
+  <div class="hint">左键拖动旋转，右键平移，滚轮缩放；点零件看名字。<br>
+    坐标：x 向前，y 向左，z 向上；站立姿态。<br>
+    螺丝按真实长度画；热熔螺母没画；标“占位”的是按外形估的采购件。</div>
+</div>
+<div id="info">点一个零件看名字</div>
+<script id="data" type="application/json">__DATA__</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+const D = JSON.parse(document.getElementById('data').textContent);
+const $ = id => document.getElementById(id);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(window.devicePixelRatio);
+renderer.setSize(innerWidth, innerHeight);
+renderer.localClippingEnabled = true;
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x24272c);
+const camera = new THREE.PerspectiveCamera(32, innerWidth / innerHeight, 1, 6000);
+camera.up.set(0, 0, 1);
+const controls = new OrbitControls(camera, renderer.domElement);
+function defaultView() { camera.position.set(560, 700, 330); controls.target.set(-15, 0, 0); controls.update(); }
+defaultView();
+const hemi = new THREE.HemisphereLight(0xffffff, 0x3a3d44, 1.5); hemi.position.set(0, 0, 1); scene.add(hemi);
+const d1 = new THREE.DirectionalLight(0xffffff, 2.0); d1.position.set(300, 450, 700); scene.add(d1);
+const d2 = new THREE.DirectionalLight(0xffffff, 0.7); d2.position.set(-400, -300, 150); scene.add(d2);
+const grid = new THREE.GridHelper(700, 35, 0x5a5f68, 0x393d44);
+grid.rotation.x = Math.PI / 2; grid.position.z = D.ground_z; scene.add(grid);
+
+const clip = new THREE.Plane(new THREE.Vector3(0, -1, 0), 1e6);
+function dec(b64, T) {
+  const s = atob(b64), u = new Uint8Array(s.length);
+  for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i);
+  return new T(u.buffer);
+}
+const objs = [];
+function add(mesh, base, off, group, info, shell) {
+  mesh.position.copy(base);
+  mesh.userData = { info };
+  scene.add(mesh);
+  objs.push({ obj: mesh, base: base.clone(), off: new THREE.Vector3(...off), group, shell });
+}
+for (const p of D.parts) {
+  const q = dec(p.pos, Int16Array), pos = new Float32Array(q.length);
+  for (let i = 0; i < q.length; i++) pos[i] = q[i] * 0.01;
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setIndex(new THREE.BufferAttribute(dec(p.idx, p.i32 ? Uint32Array : Uint16Array), 1));
+  g.computeVertexNormals();
+  const col = new THREE.Color().setRGB(p.color[0], p.color[1], p.color[2], THREE.SRGBColorSpace);
+  const mat = new THREE.MeshStandardMaterial({ color: col, roughness: 0.62, metalness: p.kind === 'purchased' ? 0.2 : 0.0,
+    side: THREE.DoubleSide, clippingPlanes: [clip] });
+  const info = `<b>${p.zh}</b>（${p.name}）· ${p.kind === 'printed' ? '打印件 ' + p.mat : '采购件'} · ${p.mass} g`;
+  const shell = /^(shell_|wing_)/.test(p.name);
+  add(new THREE.Mesh(g, mat), new THREE.Vector3(), p.off, p.group, info, shell);
+}
+const metal = () => new THREE.MeshStandardMaterial({ color: 0xc9ccd2, metalness: 0.85, roughness: 0.3,
+  side: THREE.DoubleSide, clippingPlanes: [clip] });
+const down = new THREE.Vector3(0, -1, 0), up = new THREE.Vector3(0, 1, 0);
+for (const f of D.fasteners) {
+  const r = f.d / 2, hd = f.head[0] / 2, hh = f.head[1];
+  let pts;
+  if (f.kind === 'csk') {
+    const rim = Math.max(0, hh - (f.head[0] - f.d) / 2);
+    pts = [[0, 0], [hd, 0], [hd, -rim], [r, -hh], [r, -f.L], [0, -f.L]];
+  } else {
+    pts = [[0, 0], [hd, 0], [hd, -hh], [r, -hh], [r, -hh - f.L], [0, -hh - f.L]];
+  }
+  const g = new THREE.LatheGeometry(pts.map(p => new THREE.Vector2(p[0], p[1])), 20);
+  const m = new THREE.Mesh(g, metal());
+  m.quaternion.setFromUnitVectors(down, new THREE.Vector3(...f.axis));
+  const info = `<b>${f.name}</b> · 螺纹啮合 ${f.engage ?? '-'} mm · 螺丝尖到孔底还剩 ${f.left ?? '-'} mm`;
+  add(m, new THREE.Vector3(...f.top), f.off, 'screw', info, false);
+}
+for (const n of D.nuts) {
+  const rc = n.af / 2 / Math.cos(Math.PI / 6);
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(rc, rc, n.t, 6), metal());
+  m.quaternion.setFromUnitVectors(up, new THREE.Vector3(...n.axis));
+  add(m, new THREE.Vector3(...n.c), n.off, 'screw', `<b>${n.name}</b>（DIN 934）`, false);
+}
+
+// ---- controls
+let T = 0;
+function setExplode(t) {
+  T = t;
+  for (const o of objs) o.obj.position.copy(o.off).multiplyScalar(t).add(o.base);
+  grid.visible = t < 0.05;
+  $('sExp').value = Math.round(t * 100); $('vExp').textContent = Math.round(t * 100) + '%';
+}
+function setOpacity(v) {
+  for (const o of objs) if (o.shell) {
+    o.obj.material.opacity = v; o.obj.material.transparent = v < 1; o.obj.material.depthWrite = v >= 1;
+    o.obj.visible = groupOn['shell'] && v > 0.02;
+  }
+  $('sOp').value = Math.round(v * 100); $('vOp').textContent = Math.round(v * 100) + '%';
+}
+function setCut(ax, c, flip) {
+  $('cAx').value = ax; $('sCut').value = c; $('cFlip').checked = flip; $('vCut').textContent = c;
+  if (!ax) { clip.constant = 1e6; return; }
+  const e = new THREE.Vector3(ax === 'x' ? 1 : 0, ax === 'y' ? 1 : 0, ax === 'z' ? 1 : 0);
+  if (flip) { clip.normal.copy(e); clip.constant = -c; } else { clip.normal.copy(e).negate(); clip.constant = c; }
+}
+const groupOn = {};
+for (const [k, label] of D.groups) {
+  groupOn[k] = true;
+  const l = document.createElement('label');
+  l.innerHTML = `<input type="checkbox" checked data-g="${k}"> ${label}`;
+  $('groups').appendChild(l);
+}
+$('groups').addEventListener('change', e => {
+  const k = e.target.dataset.g; groupOn[k] = e.target.checked;
+  for (const o of objs) if (o.group === k) o.obj.visible = e.target.checked && !(o.shell && o.obj.material.opacity <= 0.02);
+});
+$('sExp').oninput = e => setExplode(e.target.value / 100);
+$('sOp').oninput = e => setOpacity(e.target.value / 100);
+const cutUpd = () => setCut($('cAx').value, +$('sCut').value, $('cFlip').checked);
+$('cAx').onchange = cutUpd; $('sCut').oninput = cutUpd; $('cFlip').onchange = cutUpd;
+function fitFor(t) {                     // camera that frames everything visible at explode t, same direction
+  const keep = T; setExplode(t);
+  const box = new THREE.Box3();
+  for (const o of objs) if (o.obj.visible) box.expandByObject(o.obj);
+  setExplode(keep);
+  const sp = box.getBoundingSphere(new THREE.Sphere());
+  const dir = camera.position.clone().sub(controls.target).normalize();
+  const fov = THREE.MathUtils.degToRad(camera.fov) / 2, hf = Math.atan(Math.tan(fov) * camera.aspect);
+  const dist = sp.radius / Math.sin(Math.min(fov, hf)) * 0.82;
+  return { target: sp.center.clone(), pos: sp.center.clone().addScaledVector(dir, dist) };
+}
+let anim = null;
+function animateTo(t1) {
+  const t0 = T, s = performance.now();
+  const c0 = { target: controls.target.clone(), pos: camera.position.clone() }, c1 = fitFor(t1);
+  anim = now => { const k = Math.min(1, (now - s) / 1200), e = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+    setExplode(t0 + (t1 - t0) * e);
+    controls.target.lerpVectors(c0.target, c1.target, e); camera.position.lerpVectors(c0.pos, c1.pos, e);
+    if (k >= 1) anim = null; };
+}
+$('bAsm').onclick = () => animateTo(0);
+$('bExp').onclick = () => animateTo(1);
+$('bPlay').onclick = () => animateTo(T > 0.5 ? 0 : 1);
+$('bCut').onclick = () => { animateTo(0); setCut('y', 0, false); setOpacity(1);
+  camera.position.set(-15, 720, 90); controls.target.set(-15, 0, -10); controls.update(); };
+$('bShell').onclick = () => setOpacity(+$('sOp').value > 2 ? 0 : 1);
+$('bView').onclick = defaultView;
+
+// ---- picking
+const ray = new THREE.Raycaster(), ms = new THREE.Vector2();
+let sel = null, p0 = null;
+renderer.domElement.addEventListener('pointerdown', e => { p0 = [e.clientX, e.clientY]; });
+renderer.domElement.addEventListener('pointerup', e => {
+  if (!p0 || Math.hypot(e.clientX - p0[0], e.clientY - p0[1]) > 4) return;
+  ms.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+  ray.setFromCamera(ms, camera);
+  const hits = ray.intersectObjects(objs.filter(o => o.obj.visible).map(o => o.obj), false);
+  const h = hits.find(h => (clip.constant > 1e5 || clip.distanceToPoint(h.point) >= 0) &&
+    !(h.object.material.transparent && h.object.material.opacity < 0.35));
+  if (sel) sel.material.emissive.setHex(0x000000);
+  sel = h ? h.object : null;
+  if (sel) { sel.material.emissive.setHex(0x5a3a00); $('info').innerHTML = sel.userData.info; }
+  else $('info').textContent = '点一个零件看名字';
+});
+addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight); });
+
+// ---- state from the URL: #t=1&op=0.3&cut=y:0&flip=1&cam=x,y,z&hide=shell,screw
+const H = new URLSearchParams(location.hash.slice(1));
+setExplode(+(H.get('t') ?? 0));
+setOpacity(+(H.get('op') ?? 1));
+if (H.get('cut')) { const [a, c] = H.get('cut').split(':'); setCut(a, +c, H.get('flip') === '1'); }
+for (const k of (H.get('hide') || '').split(',').filter(Boolean)) {
+  const cb = document.querySelector(`[data-g="${k}"]`); if (cb) { cb.checked = false; cb.dispatchEvent(new Event('change', { bubbles: true })); }
+}
+if (H.get('cam')) { camera.position.set(...H.get('cam').split(',').map(Number)); controls.update(); }
+else if (T > 0) { const c = fitFor(T); controls.target.copy(c.target); camera.position.copy(c.pos); controls.update(); }
+renderer.setAnimationLoop(now => { if (anim) anim(now); controls.update(); renderer.render(scene, camera); });
+document.title = '带屏参考结构 · 上下分壳（' + D.parts.length + ' 个零件，' + (D.fasteners.length + D.nuts.length) + ' 个螺丝 / 螺母）';
+</script>
+</body>
+</html>

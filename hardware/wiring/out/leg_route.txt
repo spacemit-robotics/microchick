@@ -1,0 +1,50 @@
+Model samples only. Allow extra length for connectors, slack and strain relief.
+
+left leg, 81 axle heights, cable diameter 3.2 mm
+Path length range (mm)
+calf           113.0 to 113.0
+knee span      7.0 to 9.8
+thigh          56.5 to 56.5
+hip loop       23.0 to 23.0
+to adapter     152.7 to 152.7
+Minimum sampled gaps below 4 mm (negative values indicate interference)
+calf           h3510_plug_l           0.10 mm at axle z = -124
+calf           calf_l                 0.20 mm at axle z = -109
+thigh          thigh_l                0.20 mm at axle z = -78
+hip loop       thigh_l                0.20 mm at axle z = -78
+knee span      calf_l                 0.60 mm at axle z = -78
+thigh          cover_rear             1.45 mm at axle z = -158
+to adapter     chassis_l              1.56 mm at axle z = -78
+knee span      thigh_l                1.90 mm at axle z = -152
+knee span      cover_rear             2.04 mm at axle z = -158
+thigh          pin_k_l                2.20 mm at axle z = -78
+to adapter     battery_strap          2.29 mm at axle z = -78
+thigh          calf_l                 2.82 mm at axle z = -78
+calf           cover_rear             2.87 mm at axle z = -131
+calf           thigh_l                2.99 mm at axle z = -126
+hip loop       chassis_l              3.31 mm at axle z = -113
+to adapter     thigh_l                3.60 mm at axle z = -92
+
+right leg, 81 axle heights, cable diameter 3.2 mm
+Path length range (mm)
+calf           113.0 to 113.0
+knee span      7.0 to 9.8
+thigh          56.5 to 56.5
+hip loop       23.0 to 23.0
+to adapter     78.8 to 78.8
+Minimum sampled gaps below 4 mm (negative values indicate interference)
+calf           h3510_plug_r           0.10 mm at axle z = -124
+calf           calf_r                 0.20 mm at axle z = -109
+thigh          thigh_r                0.20 mm at axle z = -78
+hip loop       thigh_r                0.20 mm at axle z = -78
+knee span      calf_r                 0.60 mm at axle z = -78
+thigh          cover_rear             1.45 mm at axle z = -158
+knee span      thigh_r                1.90 mm at axle z = -152
+to adapter     battery_strap          1.99 mm at axle z = -78
+knee span      cover_rear             2.04 mm at axle z = -158
+thigh          pin_k_r                2.20 mm at axle z = -78
+thigh          calf_r                 2.82 mm at axle z = -78
+calf           cover_rear             2.87 mm at axle z = -131
+calf           thigh_r                2.99 mm at axle z = -126
+hip loop       chassis_r              3.31 mm at axle z = -113
+to adapter     thigh_r                3.60 mm at axle z = -92

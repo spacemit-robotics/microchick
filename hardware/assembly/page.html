@@ -1,0 +1,808 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>小黄鸡 · 动态拼装</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --ink: #101114;
+        --sub: #63666c;
+        --line: #e5e6e9;
+        --action: #17191c;
+        --light: #f0facf;
+        --stage: #f6f7f8;
+        --gold: #ffca40;
+        --accent: var(--action);
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        color: var(--ink);
+        background: #fff;
+        font:
+          15px/1.55 -apple-system,
+          BlinkMacSystemFont,
+          "PingFang SC",
+          "Microsoft YaHei",
+          sans-serif;
+      }
+      button,
+      input {
+        font: inherit;
+        accent-color: var(--action);
+      }
+      button {
+        display: inline-flex;
+        gap: 7px;
+        align-items: center;
+        justify-content: center;
+        background: transparent;
+        color: inherit;
+        cursor: pointer;
+        border: 0;
+        white-space: nowrap;
+        border-radius: 10px;
+        transition: background 0.16s;
+        font-weight: 550;
+        -webkit-tap-highlight-color: transparent;
+      }
+      button:hover {
+        background: #f1f2f5;
+      }
+      button:focus-visible,
+      input:focus-visible {
+        outline: 3px solid #bae158;
+        outline-offset: 2px;
+      }
+      button:active {
+        transform: translateY(1px);
+      }
+      svg {
+        display: block;
+      }
+      button svg {
+        width: 20px;
+        height: 20px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.85;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      button[disabled] {
+        opacity: 0.28;
+        cursor: default;
+      }
+      button[hidden],
+      [hidden] {
+        display: none !important;
+      }
+      main {
+        max-width: 1550px;
+        margin: auto;
+        padding: 0 clamp(17px, 3.2vw, 58px) 20px;
+      }
+      header,
+      nav,
+      .row,
+      .bar,
+      .ctrl,
+      .viewhead,
+      .meta,
+      .brand {
+        display: flex;
+        align-items: center;
+      }
+      header,
+      .row,
+      .bar,
+      .viewhead,
+      .meta {
+        justify-content: space-between;
+      }
+      header {
+        height: 78px;
+        gap: 10px;
+      }
+      h1,
+      h2,
+      p {
+        margin: 0;
+      }
+      h1 {
+        font-size: 22px;
+        letter-spacing: -0.045em;
+      }
+      .brand {
+        gap: 12px;
+      }
+      .brand svg {
+        width: 29px;
+      }
+      .brand strong { font-size:22px;letter-spacing:-.95px; }
+      .brand h1 {font-size:15px;font-weight:500;letter-spacing:0;border-left:1px solid #d4d5d8;padding-left:14px;}
+      @media (max-width:580px){.brand strong {display:none}}
+      #jump {
+        border-radius: 24px;
+        background: #bae158;
+        color: var(--ink);
+        padding: 10px 17px;
+        font-size: 14px;
+      }
+      #jump svg {
+        color: #151619;
+      }
+      #jump:hover {
+        background: #acd646;
+      }
+      .app {
+        overflow: hidden;
+        border: 1px solid #e5e6e9;
+        border-radius: 16px;
+        background: white;
+        box-shadow: 0 12px 36px #223b2e07;
+      }
+      .work {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) clamp(318px, 27vw, 390px);
+        height: clamp(484px, calc(100svh - 282px), 800px);
+      }
+      .stage {
+        min-width: 0;
+        position: relative;
+        isolation: isolate;
+        overflow: hidden;
+        background: radial-gradient(ellipse at center, #ffffff 0%, #f6f7fa 75%, #f2f4f7 100%);
+      }
+      #canvas,
+      #poster {
+        position: absolute;
+        width: 100%;
+        height: 100%;
+        inset: 0;
+        z-index: -1;
+        display: block;
+        touch-action: none;
+        cursor: grab;
+      }
+      #poster {
+        object-fit: contain;
+        pointer-events: none;
+        padding: 4%;
+      }
+      #canvas:active {
+        cursor: grabbing;
+      }
+      .viewhead {
+        padding: 18px;
+        gap: 8px;
+        pointer-events: none;
+      }
+      .viewhead > * {
+        pointer-events: auto;
+      }
+      nav {
+        background: #ffffffea;
+        box-shadow: 0 1px 4px #334f3912;
+        border: 1px solid #e0e4dd;
+        border-radius: 13px;
+        padding: 4px;
+        gap: 1px;
+      }
+      nav button {
+        padding: 6px 12px;
+        font-size: 13px;
+        color: #60646a;
+        border-radius: 9px;
+      }
+      nav button.sel {
+        background: var(--ink);
+        color: white;
+      }
+      .tools {
+        display: flex;
+        gap: 6px;
+      }
+      .tool {
+        height: 39px;
+        padding: 0 10px;
+        background: #fff;
+        border: 1px solid var(--line);
+        font-size: 13px;
+      }
+      .tool.sel {
+        background: var(--light);
+        color: var(--action);
+      }
+      #hint {
+        position: absolute;
+        bottom: 16px;
+        left: 20px;
+        right: 20px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        color: var(--sub);
+        font-size: 13px;
+        pointer-events: none;
+      }
+      #hint span {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+      }
+      #hint b {
+        color: var(--action);
+        font-weight: 600;
+        background: #ffffffdd;
+        padding: 5px 9px;
+        border-radius: 8px;
+      }
+      #labels {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        z-index: 0;
+      }
+      .label {
+        position: absolute;
+        transform: translate(-50%, -50%);
+        background: #fffffff4;
+        border: 1px solid #dbe3db;
+        color: #202124;
+        font-weight: 600;
+        font-size: 13px;
+        letter-spacing: 0.02em;
+        line-height: 1.25;
+        white-space: nowrap;
+        padding: 5px 10px;
+        box-shadow: 0 2px 5px #2f362418;
+        border-radius: 14px;
+      }
+      .label:before {
+        content: "";
+        display: inline-block;
+        vertical-align: 2px;
+        margin-right: 6px;
+        width: 7px;
+        height: 7px;
+        background: var(--dot, #ecb52c);
+        border-radius: 50%;
+      }
+      aside {
+        padding: clamp(20px, 2.2vw, 36px);
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        border-left: 1px solid var(--line);
+        gap: 18px;
+        min-height: 0;
+      }
+      .meta {
+        color: var(--accent);
+        font-size: 13px;
+        font-weight: 650;
+        line-height: 1.4;
+      }
+      #num {
+        font-size: 13px;
+        color: var(--sub);
+        font-variant-numeric: tabular-nums;
+      }
+      #num b {
+        font-size: 22px;
+        color: var(--ink);
+        margin-right: 2px;
+      }
+      #desc h2 {
+        font-size: clamp(22px, 1.9vw, 30px);
+        letter-spacing: -0.03em;
+        line-height: 1.4;
+        margin: 6px 0 9px;
+      }
+      #copy {
+        min-height: 4.9em;
+        font-size: 15px;
+        color: #43484f;
+        line-height: 1.72;
+      }
+      .inset {
+        border-radius: 15px;
+        background: #f7f8fa;
+        padding: 13px 14px 12px;
+        overflow: hidden;
+      }
+      .row {
+        gap: 8px;
+      }
+      .inset strong,
+      .inset small {
+        font-size: 13px;
+        line-height: 1.45;
+      }
+      .inset small {
+        color: var(--sub);
+      }
+      #diagram {
+        width: 100%;
+        max-height: clamp(119px, 20vh, 225px);
+        margin: 6px 0 3px;
+      }
+      #keyline {
+        font-size: 13px;
+        line-height: 1.65;
+        font-weight: 550;
+        color: var(--accent);
+        text-align: center;
+      }
+      #note {
+        font-size: 13px;
+        color: var(--sub);
+        line-height: 1.7;
+        display: flex;
+        align-items: flex-start;
+        gap: 8px;
+      }
+      #note:before {
+        content: "";
+        width: 6px;
+        height: 6px;
+        flex-shrink: 0;
+        border-radius: 4px;
+        background: #e7a927;
+        margin-top: 8px;
+      }
+      .controls {
+        border-top: 1px solid var(--line);
+        padding: 18px 25px 20px;
+      }
+      .ctrl {
+        gap: 6px;
+      }
+      .ctrl button {
+        width: 36px;
+        height: 36px;
+      }
+      .ctrl button#play {
+        width: 48px;
+        height: 48px;
+        border-radius: 50%;
+        background: var(--action);
+        color: #bae158;
+      }
+      .ctrl #play:hover {
+        background: #2a2d32;
+      }
+      #play svg {
+        width: 22px;
+        height: 22px;
+        fill: currentColor;
+        stroke-width: 1;
+      }
+      .bar {
+        gap: 21px;
+      }
+      .bar > div:last-child {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+      }
+      #speed {
+        font-size: 14px;
+        background: var(--stage);
+        height: 36px;
+        width: 58px;
+      }
+      #replay {
+        width: 37px;
+        height: 36px;
+      }
+      #clock {
+        font-size: 13px;
+        white-space: nowrap;
+        font-variant-numeric: tabular-nums;
+        color: var(--sub);
+      }
+      input[type="range"] {
+        --val: 0%;
+        margin: 0;
+        min-width: 65px;
+        width: 100%;
+        cursor: pointer;
+        height: 28px;
+        outline-offset: 4px;
+        background: transparent;
+        appearance: none;
+        -webkit-appearance: none;
+        touch-action: none;
+      }
+      input[type="range"]::-webkit-slider-runnable-track {
+        height: 6px;
+        background: linear-gradient(to right, #acd73f var(--val), #e6e7ea var(--val));
+        border-radius: 6px;
+      }
+      input[type="range"]::-webkit-slider-thumb {
+        -webkit-appearance: none;
+        width: 18px;
+        height: 18px;
+        border-radius: 50%;
+        background: #fff;
+        border: 5px solid var(--action);
+        box-shadow: 0 1px 4px #25352440;
+        margin-top: -6px;
+      }
+      input[type="range"]::-moz-range-thumb {
+        background: var(--action);
+        border: 2px solid white;
+      }
+      input[type="range"]::-moz-range-track {
+        background: #e4e6ea;
+        height: 5px;
+      }
+      #steps {
+        display: grid;
+        grid-template-columns: repeat(8, minmax(0, 1fr));
+        margin-top: 15px;
+        gap: 6px;
+      }
+      #steps button {
+        height: 43px;
+        background: var(--stage);
+        font-size: 14px;
+        color: #49505a;
+        gap: 7px;
+        border-radius: 9px;
+        padding: 0 4px;
+      }
+      #steps button i {
+        font-weight: 600;
+        font-style: normal;
+        color: #79898a;
+        font-size: 11px;
+      }
+      #steps button.sel,
+      #steps button.sel:hover {
+        background: var(--light);
+        color: #121316;
+        box-shadow: inset 0 0 0 1px #bae158;
+      }
+      #steps button.sel i {
+        color: #121316;
+      }
+      #steps button:hover {
+        background: #eceef1;
+      }
+      footer {
+        color: #707b78;
+        font-size: 12px;
+        margin: 15px 6px 0;
+      }
+      #exit {
+        position: absolute;
+        left: 50%;
+        top: 17px;
+        transform: translateX(-50%);
+        background: #17191cec;
+        color: white;
+        padding: 8px 17px;
+        border-radius: 18px;
+      }
+      @media (max-width: 1010px) {
+        main {
+          padding: 0 14px 15px;
+        }
+        .work {
+          grid-template-columns: minmax(0, 1fr) 292px;
+        }
+        aside {
+          padding: 19px;
+          gap: 13px;
+        }
+        #copy {
+          font-size: 14px;
+        }
+        #steps button {
+          font-size: 13px;
+          gap: 4px;
+        }
+        #steps button i {
+          display: none;
+        }
+        .tool span {
+          display: none;
+        }
+        nav button {
+          padding: 6px 8px;
+        }
+        .viewhead {
+          padding: 12px;
+        }
+        #hint {
+          font-size: 11px;
+          left: 12px;
+          right: 12px;
+        }
+        #hint b {
+          display: none;
+        }
+      }
+      @media (max-width: 780px) {
+        main {
+          padding: 0 9px 14px;
+        }
+        header {
+          height: 62px;
+          padding: 0 4px;
+        }
+        .brand {
+          gap: 7px;
+        }
+        .brand svg {
+          width: 32px;
+        }
+        h1 {
+          font-size: 18px;
+        }
+        #jump {
+          padding: 8px 11px;
+          font-size: 12px;
+        }
+        #jump svg {
+          width: 16px;
+          height: 16px;
+        }
+        .app {
+          border-radius: 17px;
+        }
+        .work {
+          display: block;
+          height: auto;
+        }
+        .stage {
+          height: clamp(264px, 41svh, 450px);
+        }
+        .viewhead {
+          padding: 9px;
+        }
+        nav button {
+          font-size: 12px;
+          padding: 4px 7px;
+        }
+        .tool {
+          height: 34px;
+          padding: 0 7px;
+        }
+        .tool svg {
+          width: 17px;
+        }
+        .tools {
+          gap: 4px;
+        }
+        #hint {
+          bottom: 10px;
+          font-size: 11px;
+        }
+        .label {
+          font-size: 10px;
+          padding: 4px 6px;
+        }
+        .label:before {
+          width: 5px;
+          height: 5px;
+          margin-right: 4px;
+        }
+        aside {
+          border: 0;
+          border-top: 1px solid var(--line);
+          display: grid;
+          grid-template-columns: 1.06fr 1fr;
+          gap: 9px;
+          align-items: center;
+          padding: 12px 12px 10px;
+        }
+        .meta,
+        #num {
+          font-size: 11px;
+        }
+        #num b {
+          font-size: 15px;
+        }
+        #desc h2 {
+          font-size: 18px;
+          margin: 3px 0 5px;
+        }
+        #copy {
+          font-size: 12.5px;
+          min-height: 0;
+          line-height: 1.48;
+        }
+        #note {
+          grid-column: 1/-1;
+          font-size: 11.5px;
+          gap: 6px;
+          line-height: 1.4;
+        }
+        #note:before {
+          margin-top: 5px;
+        }
+        .inset {
+          padding: 8px 6px;
+        }
+        .inset .row {
+          justify-content: center;
+        }
+        .inset strong {
+          font-size: 11px;
+        }
+        .inset small {
+          display: none;
+        }
+        #diagram {
+          margin: 4px auto;
+          max-height: 100px;
+        }
+        #keyline {
+          font-size: 10.5px;
+        }
+        .controls {
+          padding: 10px 9px 12px;
+        }
+        .bar {
+          gap: 9px;
+        }
+        .ctrl {
+          gap: 0;
+        }
+        .ctrl button {
+          width: 26px;
+          height: 30px;
+        }
+        .ctrl button#play {
+          width: 36px;
+          height: 36px;
+        }
+        #clock {
+          font-size: 11px;
+        }
+        #replay {
+          display: none;
+        }
+        #speed {
+          width: 42px;
+          height: 30px;
+          font-size: 12px;
+        }
+        #steps {
+          grid-template-columns: repeat(4, 1fr);
+          gap: 5px;
+          margin-top: 8px;
+        }
+        #steps button {
+          font-size: 12px;
+          height: 32px;
+        }
+        footer {
+          margin: 10px 3px 0;
+          line-height: 1.45;
+          font-size: 11px;
+        }
+        #exit {
+          font-size: 12px;
+          top: 10px;
+        }
+      }
+      @media (max-width: 358px) {
+        #clock,
+        #desc h2 {
+          font-size: 16px;
+        }
+        aside {
+          padding: 9px;
+        }
+        .inset {
+          padding: 5px;
+        }
+        nav button {
+          padding: 4px 6px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <div class="brand">
+          /*MARK*/
+          <strong>Microchick</strong>
+          <h1>外壳装配</h1>
+        </div>
+        <button id="jump">
+          <svg viewBox="0 0 24 24"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m8 0h5v-5M6 12h12" /></svg
+          ><span>看定位片特写</span>
+        </button>
+      </header>
+      <div class="app">
+        <div class="work">
+          <div class="stage" id="stage">
+            <img id="poster" alt="小鸡外壳和骨架分解图" src="data:image/png;base64,/*POSTER*/" /><canvas
+              id="canvas"
+              aria-label="可拖动旋转和缩放的装配模型"
+            ></canvas>
+            <div id="labels"></div>
+            <div class="viewhead" id="toolbar">
+              <nav aria-label="相机角度">
+                <button data-cam="auto" class="sel">跟随</button><button data-cam="side">全景</button
+                ><button data-cam="under">底面</button><button data-cam="back">背面</button>
+              </nav>
+              <div class="tools">
+                <button id="ghost" class="tool" title="半透明外壳" aria-label="半透明外壳">
+                  <svg viewBox="0 0 24 24">
+                    <path d="M2 12q10-16 20 0-10 16-20 0Z" />
+                    <circle cx="12" cy="12" r="3.3" /></svg
+                  ><span>透视</span></button
+                ><button class="tool" id="reset" title="复位视角" aria-label="复位视角">
+                  <svg viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2 7M3 4v7h7" /></svg>
+                </button>
+              </div>
+            </div>
+            <button id="exit" hidden>返回整车拼装</button>
+            <div id="hint"><span id="help">拖动旋转 · 滚轮或双指缩放</span><b id="badge">前后分壳</b></div>
+          </div>
+          <aside>
+            <div id="desc">
+              <div class="meta"><span id="topic">先装铜螺母</span><span id="num"></span></div>
+              <h2 id="title">装配准备</h2>
+              <p id="copy">打开 HTML 即可播放。若当前预览不支持脚本，请用系统浏览器打开此文件。</p>
+            </div>
+            <div class="inset">
+              <div class="row">
+                <strong id="sectionTitle">接头剖面</strong><small id="sectionDir">局部放大</small>
+              </div>
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                id="diagram"
+                viewBox="0 0 320 170"
+                role="img"
+                aria-label="随进度展示接头剖面"
+              ></svg>
+              <div id="keyline"></div>
+            </div>
+            <p id="note"></p>
+          </aside>
+        </div>
+        <div class="controls">
+          <div class="bar">
+            <div class="ctrl">
+              <button id="prev" aria-label="上一步" title="上一步">
+                <svg viewBox="0 0 24 24"><path d="M5 5v14M19 5 8 12l11 7Z" /></svg></button
+              ><button id="play" aria-label="播放"></button
+              ><button id="next" aria-label="下一步" title="下一步">
+                <svg viewBox="0 0 24 24"><path d="M19 5v14M5 5l11 7-11 7Z" /></svg>
+              </button>
+            </div>
+            <input type="range" aria-label="装配进度" min="0" max="8000" value="0" id="slider" />
+            <span id="clock"></span>
+            <div>
+              <button id="speed" title="切换播放速度">1×</button
+              ><button id="replay" aria-label="重播" title="重播">
+                <svg viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2 7M3 4v7h7" /></svg>
+              </button>
+            </div>
+          </div>
+          <div id="steps"></div>
+        </div>
+      </div>
+      <footer class="row">
+        <span>前后壳使用同一种黄色。定位片、螺丝和剖面用颜色区分。眼睛与嘴随前壳展示，省略线束和螺纹。</span>
+      </footer>
+    </main>
+    <script>/*THREE-LICENSE*/
+const PARTS=/*ASSETS*/;
+</script>
+    <script>/*VIEWER*/</script>
+  </body>
+</html>

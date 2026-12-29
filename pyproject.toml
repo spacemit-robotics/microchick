@@ -1,0 +1,37 @@
+[build-system]
+requires = ["setuptools>=77.0.3"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "microchick"
+version = "0.1.0"
+description = "Python control and MuJoCo simulation for SpacemiT Microchick"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
+dependencies = ["numpy>=1.24", "pyserial>=3.5", "dm-imu==1.0.0"]
+
+[project.optional-dependencies]
+sim = ["mujoco>=3.3.6,<4", "scipy>=1.10"]
+train = ["torch>=2", "Pillow", "imageio[ffmpeg]"]
+cad = ["trimesh>=4", "scipy>=1.10", "networkx", "lxml", "matplotlib", "manifold3d"]
+test = ["pytest>=8", "mujoco==3.17.0"]
+
+[project.scripts]
+microchick = "microchick.teleop.front:main"
+microchick-run = "microchick.control.run:cli"
+microchick-check = "microchick.calibration.check:main"
+microchick-sim = "microchick.simulation.viewer:cli"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+namespaces = false
+
+[tool.setuptools.package-data]
+"microchick.teleop" = ["webpad.html"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+norecursedirs = ["cases"]
+markers = ["simulation: long MuJoCo regression", "browser: headless Chrome"]

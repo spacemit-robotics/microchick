@@ -1,0 +1,622 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#FFF3CF">
+<title>小鸡遥控</title>
+<style>
+  :root {
+    --bg1:#FFF7E0; --bg2:#FFE9B0; --card:#FFFDF6; --ink:#3A2A14; --dim:#A08A66; --line:#F1E1B4;
+    --yellow:#F9D650; --yellow2:#EDBE2E; --orange:#F28A1E; --orange2:#E06F0C; --red:#E5383B; --red2:#C3232B;
+    --green:#27A862; --amber:#E9A013; --blue:#3B82C4; --grey:#B9AD96;
+    --shadow:0 1px 0 rgba(255,255,255,.9) inset, 0 8px 24px rgba(160,110,20,.13), 0 1px 3px rgba(120,80,10,.10);
+  }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { height:100%; margin:0; color:var(--ink); overflow:hidden; overscroll-behavior:none;
+               background:radial-gradient(120% 80% at 50% 0%, var(--bg1) 0%, #FFF1C9 55%, var(--bg2) 100%) fixed;
+               font:15px/1.35 -apple-system, BlinkMacSystemFont, "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei",
+                    system-ui, sans-serif;
+               user-select:none; -webkit-user-select:none; touch-action:none; }
+  #app { height:100%; display:grid; grid-template-columns:minmax(0, 1fr); gap:12px;
+         grid-template-rows:auto auto auto minmax(0, 1fr) auto;
+         grid-template-areas:"head" "msg" "stats" "stick" "ctl";
+         max-width:1100px; margin:0 auto;
+         padding:max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right))
+                 max(14px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left)); }
+
+  /* header */
+  #head { grid-area:head; display:flex; align-items:center; gap:10px; min-width:0; }
+  #logo { width:36px; height:40px; flex:none; filter:drop-shadow(0 3px 5px rgba(160,110,20,.25)); }
+  #title { font-weight:800; font-size:18px; letter-spacing:.5px; line-height:1.1; }
+  #sub { color:var(--dim); font-size:12px; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  #pill { margin-left:auto; display:flex; align-items:center; gap:8px; padding:8px 14px 8px 12px; border-radius:999px;
+          background:var(--card); box-shadow:var(--shadow); font-weight:700; font-size:14px; white-space:nowrap;
+          min-width:0; transition:background .2s, color .2s; }
+  #dot { width:10px; height:10px; border-radius:50%; background:var(--grey); flex:none; }
+  #pill.idle #dot { background:var(--blue); }
+  #pill.check #dot { background:var(--orange); }
+  #pill.hold { background:#FFF0C4; } #pill.hold #dot { background:var(--amber); animation:pulse 1s infinite; }
+  #pill.run { background:#DDF6E7; color:#0F5B33; } #pill.run #dot { background:var(--green); animation:pulse 1.6s infinite; }
+  #pill.bad { background:#FDE3E3; color:#8E1B21; } #pill.bad #dot { background:var(--red); }
+  #dot { --c:39,168,98; } #pill.hold #dot { --c:233,160,19; }
+  @keyframes pulse { 0% { box-shadow:0 0 0 0 rgba(var(--c),.45); } 100% { box-shadow:0 0 0 9px rgba(var(--c),0); } }
+
+  /* message */
+  #mid { grid-area:msg; display:flex; flex-direction:column; gap:10px; min-width:0; }
+  /* One driver, one control service. */
+  #bar { display:none; align-items:center; gap:10px; min-width:0; }
+  #bar.on { display:flex; }
+  #modes { flex:1; display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0, 1fr); gap:4px; padding:4px; min-width:0;
+           background:var(--card); border-radius:16px; box-shadow:var(--shadow); }
+  #modes .mode { border:0; font:inherit; font-weight:800; font-size:15px; line-height:1.15; color:#8C7650; background:transparent;
+                  border-radius:12px; height:46px; min-width:0; white-space:nowrap; cursor:pointer; padding:0 2px;
+                  transition:background .15s, color .15s, opacity .15s; }
+  #modes .mode small { display:block; font-size:10.5px; font-weight:600; opacity:.85; letter-spacing:.3px; }
+  #modes .mode.cur { color:#fff; background:linear-gradient(180deg, #F9A93A, var(--orange) 55%, var(--orange2));
+                      box-shadow:0 1px 0 rgba(255,255,255,.4) inset, 0 4px 10px rgba(226,112,12,.30); }
+  #modes.dis .mode { pointer-events:none; }
+  #modes.dis .mode:not(.cur) { opacity:.4; cursor:default; }
+  #modes.wait .mode.cur { animation:wait 1s ease-in-out infinite alternate; }
+  @keyframes wait { from { filter:brightness(1); } to { filter:brightness(1.18) saturate(.8); } }
+  #modes .mode { display:flex; flex-direction:column; justify-content:center; align-items:center; gap:3px; }
+  #rlMode { position:relative; }
+  #rlMode:focus-within { outline:2px solid var(--blue); }
+  #rlWeights { position:absolute; inset:0; width:100%; height:100%; font-size:16px; opacity:0; cursor:pointer; }
+  #rlMode.fast.cur { background:#b74919; }
+  #fastConfirm:not([hidden]) { display:flex; gap:6px; align-items:center; flex-shrink:0; }
+  #fastConfirm button { font:inherit; font-weight:700; border:0; border-radius:10px; padding:10px; cursor:pointer; }
+  #fastYes { background:#aa391a; color:white; }
+  #fastNo { background:#ffeabb; color:var(--ink); }
+  #msg.confirming { font-size:12px; line-height:1.3; padding:6px 9px; }
+  #msg.confirming #msgtxt { white-space:pre-line; }
+  #msg { display:flex; align-items:center; gap:10px; min-height:46px; padding:9px 12px 9px 14px;
+         background:var(--card); border-radius:16px; box-shadow:var(--shadow); font-size:14px; position:relative;
+         overflow:hidden; }
+  #msg::before { content:""; position:absolute; left:0; top:0; bottom:0; width:5px; background:var(--yellow2); }
+  #msg.warn::before { background:var(--amber); } #msg.bad::before { background:var(--red); }
+  #msg.bad { background:#FFF1F0; } #msg.good::before { background:var(--green); }
+  #msgtxt { flex:1; min-width:0; overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
+  #take { display:none; flex:none; border:0; border-radius:12px; padding:9px 16px; font:inherit; font-weight:800;
+          color:#fff; background:linear-gradient(180deg, #4C97DA, var(--blue)); box-shadow:0 3px 8px rgba(59,130,196,.35); }
+
+  /* numbers */
+  #stats { grid-area:stats; display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:10px; }
+  .tile { background:var(--card); border-radius:16px; box-shadow:var(--shadow); padding:8px 6px 9px; text-align:center;
+          min-width:0; }
+  .tile .k { color:var(--dim); font-size:11.5px; letter-spacing:.5px; white-space:nowrap; }
+  .tile .v { font-size:23px; font-weight:800; font-variant-numeric:tabular-nums; line-height:1.2; white-space:nowrap; }
+  .tile .u { color:#C2AE8A; font-size:10.5px; font-weight:600; margin-left:1px; letter-spacing:0; }
+
+  /* stick */
+  #stickwrap { grid-area:stick; position:relative; min-height:0; min-width:0; display:flex; align-items:center;
+               justify-content:center; }
+  #stick { position:relative; border-radius:50%; touch-action:none; cursor:grab;
+           background:radial-gradient(circle at 50% 38%, #FFFEFA 0%, #FFF6DA 62%, #FBE9B4 100%);
+           box-shadow:0 2px 0 rgba(255,255,255,.95) inset, 0 -10px 28px rgba(226,170,40,.20) inset,
+                      0 16px 38px rgba(160,110,20,.20), 0 2px 5px rgba(120,80,10,.12);
+           transition:box-shadow .18s, opacity .2s; }
+  #stick::before { content:""; position:absolute; inset:9%; border-radius:50%; border:2px dashed #EFD9A0; }
+  #stick.on { cursor:grabbing;
+              box-shadow:0 2px 0 rgba(255,255,255,.95) inset, 0 -10px 28px rgba(242,138,30,.22) inset,
+                         0 0 0 4px rgba(242,138,30,.55), 0 16px 38px rgba(160,110,20,.22); }
+  #stick.dis { opacity:.45; filter:saturate(.5); cursor:default; }
+  .arr { position:absolute; width:22px; height:22px; color:#DDBF74; pointer-events:none; transition:color .12s, transform .12s; }
+  .arr svg { width:100%; height:100%; display:block; }
+  .arr.f { top:2.5%; left:50%; margin-left:-11px; } .arr.b { bottom:2.5%; left:50%; margin-left:-11px; transform:rotate(180deg); }
+  .arr.l { left:2.5%; top:50%; margin-top:-11px; transform:rotate(-90deg); } .arr.r { right:2.5%; top:50%; margin-top:-11px; transform:rotate(90deg); }
+  .arr.hot { color:var(--orange); }
+  #knob { position:absolute; left:50%; top:50%; width:38%; height:42.56%; margin:-21.5% 0 0 -19%; will-change:transform;
+          transform-origin:50% 88%;
+          filter:drop-shadow(0 9px 12px rgba(150,95,10,.34)); z-index:1; pointer-events:none; }
+  #knob.spring { transition:transform .22s cubic-bezier(.2, 1.5, .45, 1); }
+  #knob svg { width:100%; height:100%; display:block; overflow:visible; }
+  #sticklab { position:absolute; left:0; right:0; bottom:-2px; text-align:center; color:var(--dim); font-size:12px;
+              pointer-events:none; }
+
+  /* view switch: the joystick or four direction keys, the same circle and the same command */
+  #viewsw { position:absolute; top:4px; right:4px; display:flex; gap:3px; padding:3px; border-radius:999px;
+            background:var(--card); box-shadow:var(--shadow); z-index:3; }
+  #viewsw span { font-size:12px; font-weight:800; color:#8C7650; padding:6px 11px; border-radius:999px; white-space:nowrap;
+                 cursor:pointer; }
+  #viewsw span.cur { color:#fff; background:linear-gradient(180deg, #F9A93A, var(--orange) 55%, var(--orange2));
+                     box-shadow:0 1px 0 rgba(255,255,255,.4) inset, 0 3px 8px rgba(226,112,12,.30); }
+  #dpad { display:none; position:relative; border-radius:50%; touch-action:none; --u:1;
+          background:radial-gradient(circle at 50% 38%, #FFFEFA 0%, #FFF6DA 62%, #FBE9B4 100%);
+          box-shadow:0 2px 0 rgba(255,255,255,.95) inset, 0 -10px 28px rgba(226,170,40,.20) inset,
+                     0 16px 38px rgba(160,110,20,.20), 0 2px 5px rgba(120,80,10,.12); }
+  #stickwrap.dpv #dpad { display:block; }
+  #stickwrap.dpv #stick { display:none; }
+  #dpad::before { content:""; position:absolute; inset:9%; border-radius:50%; border:2px dashed #EFD9A0; }
+  #dpad.dis { opacity:.45; filter:saturate(.5); }
+  /* the chick in the middle: the same #chick symbol as the knob and the logo, over a soft light disc */
+  #dpadchick { position:absolute; left:50%; top:50%; width:21%; height:23.5%; margin:-11.75% 0 0 -10.5%; z-index:1;
+               pointer-events:none;
+               background:radial-gradient(circle at 50% 52%, rgba(255,255,255,.98) 0%, rgba(255,250,232,.92) 40%,
+                          rgba(255,244,214,.55) 58%, rgba(255,244,214,0) 72%); }
+  #dpadchick svg { width:100%; height:100%; display:block; overflow:visible;
+                   filter:drop-shadow(0 calc(4px * var(--u)) calc(5px * var(--u)) rgba(150,95,10,.30)); }
+  /* the four keys: chick-yellow keycaps with a 3D lip; pressed = the orange of the chick's beak and feet */
+  .dbtn { position:absolute; display:flex; flex-direction:column; align-items:center; justify-content:center;
+          gap:calc(2px * var(--u)); border-radius:calc(26px * var(--u));
+          background:linear-gradient(180deg, #FFFFFF 0%, #FFF8E2 48%, #FFEBB6 100%);
+          color:#8A5A14; font-weight:800; font-size:calc(15px * var(--u)); letter-spacing:.08em; text-indent:.08em;
+          box-shadow:0 0 0 1.5px rgba(255,255,255,.9) inset, 0 calc(-4px * var(--u)) 0 rgba(240,204,118,.55) inset,
+                     0 calc(5px * var(--u)) 0 #E7C572, 0 calc(13px * var(--u)) calc(18px * var(--u)) rgba(160,110,20,.22),
+                     0 1px 3px rgba(120,80,10,.14);
+          z-index:2; touch-action:none; cursor:pointer; transition:transform .06s, box-shadow .06s; }
+  .dbtn::after { content:""; position:absolute; left:16%; right:16%; top:7%; height:24%; border-radius:999px;
+                 background:linear-gradient(180deg, rgba(255,255,255,.9), rgba(255,255,255,0)); pointer-events:none; }
+  .dbtn svg { width:calc(31px * var(--u)); height:calc(31px * var(--u)); color:var(--orange);
+              filter:drop-shadow(0 calc(1px * var(--u)) 0 rgba(255,255,255,.8)); }
+  .dbtn.up    { left:50%; top:6.7%;  width:33.9%; height:29.7%; margin-left:-17%; }
+  .dbtn.down  { left:50%; bottom:6.7%; width:33.9%; height:29.7%; margin-left:-17%; }
+  .dbtn.left  { left:6.7%; top:50%;  width:29.7%; height:33.9%; margin-top:-17%; }
+  .dbtn.right { right:6.7%; top:50%; width:29.7%; height:33.9%; margin-top:-17%; }
+  .dbtn.down svg { transform:rotate(180deg); }
+  .dbtn.left svg { transform:rotate(-90deg); }
+  .dbtn.right svg { transform:rotate(90deg); }
+  .dbtn.on { color:#fff; text-shadow:0 1px 1px rgba(140,60,0,.30);
+             background:linear-gradient(180deg, #FFC05A 0%, #F79627 52%, #E47A0E 100%);
+             box-shadow:0 0 0 1.5px rgba(255,255,255,.35) inset,
+                        0 calc(2px * var(--u)) calc(6px * var(--u)) rgba(150,70,0,.32) inset,
+                        0 calc(2px * var(--u)) 0 #C9670B, 0 0 0 calc(4px * var(--u)) rgba(242,138,30,.30),
+                        0 calc(8px * var(--u)) calc(16px * var(--u)) rgba(226,112,12,.36);
+             transform:translateY(calc(3px * var(--u))); }
+  .dbtn.on::after { opacity:.45; }
+  .dbtn.on svg { color:#fff; filter:drop-shadow(0 1px 1px rgba(140,60,0,.35)); }
+
+  /* controls */
+  #ctl { grid-area:ctl; display:grid; gap:10px; grid-template-columns:minmax(0, 1fr) minmax(0, 2.1fr) minmax(0, 1fr);
+         grid-template-areas:"hd st hu" "es es es"; min-width:0; }
+  button.b { border:0; font:inherit; color:var(--ink); border-radius:18px; height:60px; min-width:0; position:relative;
+             overflow:hidden; white-space:nowrap; cursor:pointer; transition:transform .06s, filter .12s; }
+  button.b:active, button.b.down { transform:translateY(2px) scale(.985); filter:brightness(.95); }
+  #hdown { grid-area:hd; } #hup { grid-area:hu; }
+  .hbtn { background:var(--card); box-shadow:var(--shadow); font-weight:700; font-size:13px; display:flex;
+          flex-direction:column; align-items:center; justify-content:center; gap:1px; }
+  .hbtn svg { width:22px; height:22px; color:var(--orange); }
+  .hbtn.dis { opacity:.38; filter:saturate(.2); cursor:default; box-shadow:none; }
+  #start { grid-area:st; color:#fff; font-weight:800; font-size:19px; letter-spacing:1px;
+           background:linear-gradient(180deg, #F9A93A, var(--orange) 55%, var(--orange2));
+           box-shadow:0 1px 0 rgba(255,255,255,.45) inset, 0 8px 18px rgba(226,112,12,.36); }
+  #start.dis { background:#EFE4C8; color:#B9A98A; box-shadow:none; cursor:default; }
+  #start .fill { position:absolute; left:0; top:0; bottom:0; width:0; background:rgba(255,255,255,.34); }
+  #start.holding .fill { width:100%; transition:width .5s linear; }
+  #start .lab { position:relative; display:flex; align-items:center; justify-content:center; gap:8px; }
+  #start .lab svg { width:18px; height:18px; }
+  #start.jmp { font-size:24px; letter-spacing:8px; text-indent:8px; } #start.jmp .lab svg { display:none; }
+  #estop { grid-area:es; height:74px; color:#fff; font-weight:900; font-size:26px; letter-spacing:10px; text-indent:10px;
+           background:linear-gradient(180deg, #F2575A, var(--red) 55%, var(--red2));
+           box-shadow:0 1px 0 rgba(255,255,255,.4) inset, 0 0 0 4px rgba(229,56,59,.16), 0 10px 22px rgba(195,35,43,.38); }
+  #estop .lab { display:flex; align-items:center; justify-content:center; gap:12px; }
+  #estop svg { width:28px; height:28px; flex:none; }
+
+  #logwrap { display:none; }
+  #help { display:none; }
+
+  /* wide: stick on the right (right thumb), the rest left */
+  @media (min-aspect-ratio: 11/10) {
+    #app { grid-template-columns:minmax(280px, .95fr) minmax(0, 1.05fr); column-gap:18px;
+           grid-template-rows:auto auto auto auto minmax(0, 1fr) auto;
+           grid-template-areas:"head stick" "msg stick" "stats stick" "ctl stick" "log stick" "help stick"; }
+    #logwrap { grid-area:log; display:block; min-height:0; background:var(--card); border-radius:16px; box-shadow:var(--shadow);
+               padding:10px 12px; overflow:hidden; }
+    #log { height:100%; overflow:auto; font:12px/1.55 ui-monospace, "SF Mono", Menlo, Consolas, monospace; color:#7A6846;
+           white-space:pre-wrap; word-break:break-all; user-select:text; -webkit-user-select:text; }
+    #log:empty::before { content:"事件记录会出现在这里"; color:#CDBE9C; font-family:inherit; }
+  }
+  @media (min-aspect-ratio: 11/10) and (max-height: 520px) {
+    #logwrap { display:none; } #app { gap:9px; grid-template-rows:auto auto auto minmax(0, 1fr) 0 0; }
+    #ctl { align-self:end; } #estop { height:62px; } button.b { height:52px; } .tile .v { font-size:18px; }
+    #msg { min-height:40px; padding-top:6px; padding-bottom:6px; font-size:13px; }
+  }
+  @media (min-aspect-ratio: 11/10) and (pointer: fine) and (min-height: 521px) {
+    #help { grid-area:help; display:block; color:var(--dim); font-size:12px; text-align:center; }
+    #help kbd { background:var(--card); border-radius:6px; padding:1px 6px; box-shadow:0 1px 2px rgba(120,80,10,.18);
+                font:600 11px ui-monospace, Menlo, monospace; color:var(--ink); }
+  }
+  @media (max-width: 380px) { .tile .v { font-size:19px; } #start { font-size:17px; } #title { font-size:16px; } }
+</style>
+</head>
+<body>
+<!-- the chick artwork (logo, knob, and the middle of the direction keys): kept outside the views that can be hidden,
+     because hiding the knob's svg would also hide the gBody gradient it defines -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <radialGradient id="gBody" cx="46%" cy="30%" r="80%">
+      <stop offset="0" stop-color="#FDE389"/><stop offset=".6" stop-color="#FAD560"/><stop offset="1" stop-color="#F2C445"/>
+    </radialGradient>
+    <symbol id="chick" viewBox="0 0 100 112">
+      <rect x="10.5" y="84" width="11" height="26" rx="5.2" fill="#77736E"/><rect x="78.5" y="84" width="11" height="26" rx="5.2" fill="#77736E"/>
+      <rect x="20.5" y="72" width="5.6" height="28" rx="2.8" fill="#EE8424"/><rect x="73.9" y="72" width="5.6" height="28" rx="2.8" fill="#EE8424"/>
+      <g fill="#FBDA6A"><ellipse cx="50" cy="12" rx="6.2" ry="9"/>
+        <ellipse cx="40.5" cy="15" rx="4.6" ry="6.6" transform="rotate(-28 40.5 15)"/>
+        <ellipse cx="59.5" cy="15" rx="4.6" ry="6.6" transform="rotate(28 59.5 15)"/></g>
+      <ellipse cx="11.5" cy="62" rx="8.5" ry="15.5" transform="rotate(10 11.5 62)" fill="#F7CE55"/>
+      <ellipse cx="88.5" cy="62" rx="8.5" ry="15.5" transform="rotate(-10 88.5 62)" fill="#F7CE55"/>
+      <path d="M50 14 C73 14 87 35 87 57 C87 79 71 93 50 93 C29 93 13 79 13 57 C13 35 27 14 50 14Z" fill="url(#gBody)"/>
+      <ellipse cx="50" cy="71.5" rx="23.5" ry="18" fill="#FFF2CC"/>
+      <circle cx="32.5" cy="43" r="8.2" fill="#17130F"/><circle cx="67.5" cy="43" r="8.2" fill="#17130F"/>
+      <ellipse cx="30" cy="39.8" rx="2.7" ry="1.7" transform="rotate(-28 30 39.8)" fill="#fff" opacity=".92"/>
+      <ellipse cx="65" cy="39.8" rx="2.7" ry="1.7" transform="rotate(-28 65 39.8)" fill="#fff" opacity=".92"/>
+      <path d="M43.6 47.6 L50 45 L56.4 47.6 L50 55.4Z" fill="#EE8424" stroke="#EE8424" stroke-width="1.6" stroke-linejoin="round"/>
+      <path d="M43.6 47.6 L50 45 L56.4 47.6 L50 49.4Z" fill="#F8A64A" stroke="#F8A64A" stroke-width="1.6" stroke-linejoin="round"/>
+    </symbol>
+  </defs>
+</svg>
+<div id="app">
+  <div id="head">
+    <svg id="logo" viewBox="0 0 100 112"><use href="#chick"/></svg>
+    <div style="min-width:0">
+      <div id="title">小鸡遥控</div>
+      <div id="sub">电机 <span id="temp">–</span>°C · 延迟 <span id="rtt">–</span> ms</div>
+    </div>
+    <div id="pill"><span id="dot"></span><span id="state">未连接</span></div>
+  </div>
+
+  <div id="mid">
+    <div id="bar">
+      <div id="modes" role="group" aria-label="控制策略">
+        <label id="rlMode" class="mode"><span>RL ▾</span><small id="rlLabel">选择权重</small>
+          <select id="rlWeights" aria-label="RL 权重">
+            <option value="" disabled>选择 RL 权重</option>
+            <option value="ppo">v9a · 常规 / 可跳跃</option>
+            <option value="v13p4">v13p4 · 4 m/s 高速</option>
+          </select>
+        </label>
+        <button class="mode" data-m="bc">模仿学习<small>髋锁定</small></button>
+        <button class="mode" data-m="lqr">LQR<small>髋锁定</small></button>
+      </div>
+    </div>
+    <div id="msg"><span id="msgtxt" aria-live="polite">正在连接…</span><button id="take">接管</button>
+      <span id="fastConfirm" hidden><button id="fastNo">取消</button><button id="fastYes">确认高速</button></span>
+    </div>
+  </div>
+
+  <div id="stats">
+    <div class="tile"><div class="k">倾角 <span class="u">°</span></div><div class="v" id="tilt">–</div></div>
+    <div class="tile"><div class="k">速度 <span class="u">m/s</span></div><div class="v" id="vx">–</div></div>
+    <div class="tile"><div class="k">转向 <span class="u">rad/s</span></div><div class="v" id="wz">–</div></div>
+    <div class="tile"><div class="k">高度 <span class="u">mm</span></div><div class="v" id="hh">–</div></div>
+  </div>
+
+  <div id="stickwrap">
+    <div id="viewsw"><span data-v="stick" class="cur">摇杆</span><span data-v="dpad">方向键</span></div>
+    <div id="stick">
+      <div class="arr f"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 15l7-7 7 7"/></svg></div>
+      <div class="arr b"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 15l7-7 7 7"/></svg></div>
+      <div class="arr l"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 15l7-7 7 7"/></svg></div>
+      <div class="arr r"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 15l7-7 7 7"/></svg></div>
+      <div id="knob">
+        <svg viewBox="0 0 100 112"><use href="#chick"/></svg>
+      </div>
+    </div>
+    <div id="dpad">
+      <div id="dpadchick"><svg viewBox="0 0 100 112"><use href="#chick"/></svg></div>
+      <div class="dbtn up" data-d="up"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 15l7-7 7 7"/></svg><span>前</span></div>
+      <div class="dbtn down" data-d="down"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 15l7-7 7 7"/></svg><span>后</span></div>
+      <div class="dbtn left" data-d="left"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 15l7-7 7 7"/></svg><span>左</span></div>
+      <div class="dbtn right" data-d="right"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 15l7-7 7 7"/></svg><span>右</span></div>
+    </div>
+    <div id="sticklab">按住小鸡拖动行驶，松手后减速</div>
+  </div>
+
+  <div id="ctl">
+    <button class="b hbtn" id="hdown"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9l7 7 7-7"/></svg>蹲低</button>
+    <button class="b dis" id="start"><div class="fill"></div><div class="lab"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z"/></svg><span id="startlab">长按上电</span></div></button>
+    <button class="b hbtn" id="hup"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 15l7-7 7 7"/></svg>站高</button>
+    <button class="b" id="estop"><div class="lab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"><path d="M8.2 2.8h7.6l5.4 5.4v7.6l-5.4 5.4H8.2l-5.4-5.4V8.2z"/><path d="M8.5 12h7" stroke-linecap="round" stroke-width="3"/></svg>急停</div></button>
+  </div>
+
+  <div id="logwrap"><div id="log"></div></div>
+  <div id="help"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / 方向键 按住行驶 · <kbd>空格</kbd> 急停 · <kbd>回车</kbd> 长按上电 · <kbd>+</kbd> <kbd>−</kbd> 高度<span id="jhelp" style="display:none"> · <kbd>J</kbd> 跳</span></div>
+</div>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const S = { ws:null, open:false, role:"viewer", taken:false, state:null, st:null, tStatus:0, vx:0, wz:0, dm:0,
+            ptr:null, keys:new Set(), rtt:null, lastNote:"", noteKind:"", noteAt:0, front:null,
+            view:"stick", dpp:new Map(), confirmFast:false };
+const HOLD_MS = 500;
+const DEMO = new URLSearchParams(location.search).get("demo");      // ?demo=RUN: a still picture of a state, no robot
+
+// ---------------------------------------------------------------- link
+function connect() {
+  if (DEMO) return;
+  const ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws");
+  S.ws = ws;
+  ws.onopen = () => { S.open = true; render(); };
+  ws.onclose = () => { if (S.ws === ws) { S.open = false; S.role = "viewer"; S.state = null; release(); startUp(); render();
+                                         setTimeout(connect, 700); } };
+  ws.onerror = () => ws.close();
+  ws.onmessage = ev => {
+    let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
+    if (m.t === "s") { S.st = m; S.state = m.state; S.tStatus = performance.now(); render(); }
+    else if (m.t === "l") addLog(m.line);
+    else if (m.t === "role") { S.role = m.role; S.taken = m.taken; if (S.role !== "driver") { release(); startUp(); } render(); }
+    else if (m.t === "pong") { S.rtt = performance.now() - m.ts; $("rtt").textContent = S.rtt.toFixed(0); }
+    else if (m.t === "front") { if (m.busy || m.mode !== S.front?.mode || !m.running) {
+        S.confirmFast = false; release(); startUp(); S.state = null; S.tStatus = -Infinity; S.st = null;
+      }
+      S.front = m; bar(); render(); }
+    else if (m.t === "note") note(m.text);
+  };
+}
+function send(obj) { if (S.open && S.ws && S.ws.readyState === 1) S.ws.send(JSON.stringify(obj)); }
+function sendCmd() { if (driving()) send({ t:"c", vx:+S.vx.toFixed(3), wz:+S.wz.toFixed(3), dm:S.dm }); }
+setInterval(sendCmd, 33);
+setInterval(() => { send({ t:"ping", ts:performance.now() }); render(); }, 1000);
+document.addEventListener("visibilitychange", () => { if (document.hidden) { startUp(); release(); sendCmd(); } });
+window.addEventListener("blur", () => { S.confirmFast = false; release(); startUp(); render(); });
+
+// One runtime for all clients. The server owns the active weight.
+function driving() { return S.role === "driver" && (!S.front || S.front.running) && !S.front?.busy && !S.confirmFast; }
+function note(text) {                 // a refusal: shown for a few seconds
+  S.lastNote = text; S.noteKind = "bad"; const at = S.noteAt = performance.now(); render();
+  if (navigator.vibrate) navigator.vibrate([40, 30, 40]);
+  setTimeout(() => { if (S.noteAt === at) { S.lastNote = ""; S.noteKind = ""; render(); } }, 4500);
+}
+function canSwitch() {
+  return !!S.front && S.open && S.role === "driver" && !S.front.busy &&
+    (!S.front.running || (alive() && S.state === "IDLE"));
+}
+function chooseMode(mode, confirmed = false) {
+  if (!canSwitch() || (S.front.running && mode === S.front.mode)) { bar(); return; }
+  if (mode === "v13p4" && !S.front.running) { bar(); note("先恢复常规策略并确认待机"); return; }
+  startUp(); release(); sendCmd();
+  S.confirmFast = mode === "v13p4" && !confirmed;
+  if (!S.confirmFast) send({ t:"mode", m:mode, confirm:confirmed });
+  bar(); render();
+}
+$("modes").addEventListener("pointerdown", e => {
+  if (!S.front || S.confirmFast || canSwitch()) return;
+  e.preventDefault();
+  note(S.role !== "driver" ? "请先接管遥控" : S.front.busy || "请先停稳并回到待机状态再切换");
+}, true);
+$("rlWeights").addEventListener("change", e => {
+  const mode = e.target.value;
+  e.target.blur();
+  chooseMode(mode);
+});
+for (const b of document.querySelectorAll("#modes button")) {
+  b.addEventListener("click", () => chooseMode(b.dataset.m));
+}
+$("fastNo").onclick = () => { S.confirmFast = false; render(); };
+$("fastYes").onclick = () => {
+  if (S.confirmFast) chooseMode("v13p4", true);
+};
+function bar() {
+  const F = S.front;
+  $("bar").classList.toggle("on", !!F);
+  if (!F) return;
+  const fast = F.running && F.mode === "v13p4", rl = fast || (F.running && F.mode === "ppo");
+  $("rlWeights").querySelector('[value="v13p4"]').disabled = !F.running;
+  $("rlWeights").value = rl ? F.mode : "";
+  $("rlMode").classList.toggle("cur", rl);
+  $("rlMode").classList.toggle("fast", fast);
+  setText("rlLabel", fast ? "v13p4 · 4 m/s" : rl ? "v9a · 可跳跃" : "选择权重");
+  for (const b of document.querySelectorAll("#modes button")) {
+    b.classList.toggle("cur", F.running && b.dataset.m === F.mode);
+    b.setAttribute("aria-pressed", String(F.running && b.dataset.m === F.mode));
+  }
+}
+
+// ---------------------------------------------------------------- status
+const NAMES = { IDLE:["待机", "idle"], HOLD:["已上电 · 扶稳", "hold"], RUN:["平衡中", "run"], DAMP:["正在断电", "bad"],
+                CHECK:["按键检查", "check"] };
+function alive() { return DEMO ? DEMO !== "OFF" && DEMO !== "NOPROG" : S.open && performance.now() - S.tStatus < 1200; }
+function setText(id, v) { const el = $(id); if (el.textContent !== v) el.textContent = v; }
+function render() {
+  const st = S.st || {}, on = alive(), F = S.front, driver = S.role === "driver";
+  if (!canSwitch()) S.confirmFast = false;
+  $("fastConfirm").hidden = !S.confirmFast;
+  if (F) {
+    for (const el of document.querySelectorAll("#modes button, #rlWeights")) el.disabled = !canSwitch() || S.confirmFast;
+    $("modes").classList.toggle("dis", !canSwitch() || S.confirmFast); $("modes").classList.toggle("wait", !!F.busy);
+    $("hup").classList.toggle("dis", !F.hips); $("hdown").classList.toggle("dis", !F.hips);
+  }
+  let name = "未连接", cls = "";
+  if (S.open && !on) { name = F?.running ? "等待状态" : "程序未运行"; cls = "bad"; }
+  else if (on) { [name, cls] = NAMES[S.state] || [String(S.state), ""]; }
+  setText("state", name); $("pill").className = cls;
+  setText("tilt", on && st.tilt != null ? st.tilt.toFixed(1) : "–");
+  setText("vx", on && st.cmd ? st.cmd[0].toFixed(2) : "–");
+  setText("wz", on && st.cmd ? st.cmd[1].toFixed(2) : "–");
+  setText("hh", on && st.cmd ? (st.cmd[2] * 1000).toFixed(0) : "–");
+  setText("temp", on && st.trot && Math.max(...st.trot) > 0 ? Math.max(...st.trot).toFixed(0) : "–");
+  $("stick").classList.toggle("dis", !driver || !on);
+  $("dpad").classList.toggle("dis", !driver || !on);
+  const canStart = driving() && on && (S.state === "IDLE" || S.state === "HOLD" || S.state === "CHECK");
+  const jk = jumpState();   // run.py --jump-key: in RUN the middle button is the jump key
+  $("start").classList.toggle("dis", !canStart && jk !== 0);
+  $("start").classList.toggle("jmp", jk !== null);
+  $("jhelp").style.display = jk !== null ? "" : "none";
+  setText("startlab", jk === 0 ? "跳" : jk === 1 ? "下蹲" : jk === 2 ? "起跳" : S.state === "HOLD" ? "长按开始平衡" : S.state === "RUN" ? "平衡中" : "长按上电");
+  const msg = $("msg");
+  $("take").style.display = S.open && !driver && !(F && F.busy) ? "block" : "none";
+  let text, kind = "";
+  if (!S.open) { text = "连接断开，正在重连…"; kind = "bad"; }
+  else if (F && F.busy) { text = F.busy; kind = "warn"; }
+  else if (S.lastNote && S.noteKind === "bad" && performance.now() - S.noteAt < 4500 && !on) { text = S.lastNote; kind = "bad"; }
+  else if (S.confirmFast) { text = "4 m/s 松杆可能失稳。\n仅限封闭空旷场地。"; kind = "warn confirming"; }
+  else if (F && !on && F.note) { text = F.note; kind = "warn"; }
+  else if (!driver) { text = S.taken ? "另一个页面正在控制，这里只能看和急停" : "现在没有人控制"; kind = "warn"; }
+  else if (F && !F.running) { text = "控制程序未运行，可选择常规策略恢复"; kind = "warn"; }
+  else if (!on) { text = "页面已连上，等待控制程序报告状态"; kind = "warn"; }
+  else if (S.lastNote && (S.noteKind || performance.now() - S.noteAt < 6000 || S.state === "CHECK")) { text = S.lastNote; kind = S.noteKind; }
+  else if (F?.mode === "v13p4" && S.state === "RUN") { text = "高速模式 · 松杆可能失稳，请留足制动距离"; kind = "warn"; }
+  else text = hintFor(S.state);
+  setText("msgtxt", text); msg.className = kind;
+}
+function hintFor(st) {
+  return st === "IDLE" ? "扶正机器人，长按「上电」，髋关节会在 1 秒内转到站立角度"
+       : st === "HOLD" ? "扶稳放到地上，再长按一次开始平衡"
+       : st === "RUN" ? (S.view === "dpad" ? "按住方向键行驶，松开后减速" : "按住小鸡拖动行驶，松手后减速")
+       : st === "CHECK" ? "把摇杆前、后、左、右各推到头再松手，长按上电，再按急停、站高、蹲低" : "";
+}
+const ZH = [[/START refused: /, "上电被拒绝："], [/RUN refused: /, "不能开始平衡："], [/-> HOLD.*/, "电机已上电，髋关节转到站立角度"],
+            [/-> RUN.*/, "开始平衡"], [/-> DAMP \((.*)\)/, "保护动作：$1"], [/-> IDLE.*/, "电机已断电"],
+            [/gamepad lost/g, "遥控断线"], [/e-stop/g, "急停"], [/height ([\d.]+) m/, (m, a) => "高度 " + (a * 1000).toFixed(0) + " mm"],
+            [/hips still ramping/, "髋关节还在转到位"], [/cleared errors on (.*): press START again/, "已清除电机错误（$1），请再长按一次"]];
+function addLog(line) {
+  const el = $("log"), stick = el.scrollTop + el.clientHeight >= el.scrollHeight - 8;
+  el.textContent += line + "\n";
+  if (el.textContent.length > 20000) el.textContent = el.textContent.slice(-12000);
+  if (stick) el.scrollTop = el.scrollHeight;
+  let body = line.replace(/^\s*[\d.]+\s+(IDLE|HOLD|RUN|DAMP)\s+/, "");
+  const bad = /refused|DAMP|lost|stale|trip|hot|outside|no feedback|state /i.test(body);
+  for (const [re, to] of ZH) body = body.replace(re, to);
+  S.lastNote = body; S.noteAt = performance.now();
+  S.noteKind = bad ? "bad" : /✓|开始平衡|已上电/.test(body) ? "good" : "";
+  if (bad && navigator.vibrate) navigator.vibrate([60, 40, 60]);
+  render();
+}
+
+// ---------------------------------------------------------------- stick
+const stick = $("stick"), knob = $("knob");
+const arrows = { f:document.querySelector(".arr.f"), b:document.querySelector(".arr.b"),
+                 l:document.querySelector(".arr.l"), r:document.querySelector(".arr.r") };
+function sizeStick() {
+  const w = $("stickwrap"), d = Math.max(150, Math.min(w.clientWidth - 8, w.clientHeight - 26, 440));
+  stick.style.width = stick.style.height = d + "px";
+  const dp = $("dpad"); dp.style.width = dp.style.height = d + "px"; dp.style.setProperty("--u", (d / 330).toFixed(3));
+  $("sticklab").style.display = w.clientHeight - d > 44 ? "block" : "none";
+}
+window.addEventListener("resize", sizeStick); sizeStick(); setTimeout(sizeStick, 250);
+function setStick(x, y, dm) {       // x right, y down, -1..1
+  S.wz = -x; S.vx = -y; S.dm = dm ? 1 : 0;
+  const r = stick.clientWidth * 0.29;
+  knob.style.transform = "translate3d(" + (x * r).toFixed(1) + "px," + (y * r).toFixed(1) + "px,0) rotate(" + (x * 4).toFixed(1) + "deg)";
+  stick.classList.toggle("on", !!dm);
+  arrows.f.classList.toggle("hot", y < -0.25); arrows.b.classList.toggle("hot", y > 0.25);
+  arrows.l.classList.toggle("hot", x < -0.25); arrows.r.classList.toggle("hot", x > 0.25);
+  document.querySelector(".dbtn.up").classList.toggle("on", y < -0.25);
+  document.querySelector(".dbtn.down").classList.toggle("on", y > 0.25);
+  document.querySelector(".dbtn.left").classList.toggle("on", x < -0.25);
+  document.querySelector(".dbtn.right").classList.toggle("on", x > 0.25);
+}
+function release() { S.ptr = null; S.keys.clear(); S.dpp.clear(); knob.classList.add("spring"); setStick(0, 0, 0); }
+function fromPointer(e) {
+  const b = stick.getBoundingClientRect(), r = b.width * 0.29;
+  let x = (e.clientX - (b.left + b.width / 2)) / r, y = (e.clientY - (b.top + b.height / 2)) / r;
+  const n = Math.hypot(x, y); if (n > 1) { x /= n; y /= n; }
+  setStick(x, y, 1);
+}
+stick.addEventListener("pointerdown", e => {
+  if (!driving() && !DEMO || S.ptr !== null) return;
+  S.ptr = e.pointerId; stick.setPointerCapture(e.pointerId); knob.classList.add("spring"); fromPointer(e); sendCmd();
+  setTimeout(() => { if (S.ptr !== null) knob.classList.remove("spring"); }, 90);
+  e.preventDefault();
+});
+stick.addEventListener("pointermove", e => { if (e.pointerId === S.ptr) fromPointer(e); });
+for (const ev of ["pointerup", "pointercancel", "lostpointercapture"])
+  stick.addEventListener(ev, e => { if (e.pointerId === S.ptr) { release(); sendCmd(); } });
+
+// ---------------------------------------------------------------- direction keys (前 后 左 右)
+const DP = { up:[0,-1], down:[0,1], left:[-1,0], right:[1,0] };      // as the stick: x right, y down
+function dpadSet() {
+  let x = 0, y = 0;
+  for (const d of S.dpp.values()) { x += DP[d][0]; y += DP[d][1]; }
+  setStick(Math.max(-1, Math.min(1, x)), Math.max(-1, Math.min(1, y)), S.dpp.size > 0 && (driving() || !!DEMO));
+}
+for (const b of document.querySelectorAll(".dbtn")) {
+  b.addEventListener("pointerdown", e => {
+    if (!driving() && !DEMO) return;
+    S.dpp.set(e.pointerId, b.dataset.d);
+    try { b.setPointerCapture(e.pointerId); } catch (err) {}
+    dpadSet(); sendCmd(); e.preventDefault();
+  });
+  for (const ev of ["pointerup", "pointercancel", "lostpointercapture"])
+    b.addEventListener(ev, e => { if (S.dpp.delete(e.pointerId)) { dpadSet(); sendCmd(); } });
+}
+const VIEWLAB = { stick:"按住小鸡拖动行驶，松手后减速", dpad:"按住方向键行驶，松开后减速" };
+function setView(v) {
+  S.view = v === "dpad" ? "dpad" : "stick";
+  $("stickwrap").classList.toggle("dpv", S.view === "dpad");
+  for (const el of document.querySelectorAll("#viewsw [data-v]")) el.classList.toggle("cur", el.dataset.v === S.view);
+  setText("sticklab", VIEWLAB[S.view]);
+  try { localStorage.setItem("chickpad.view", S.view); } catch (err) {}
+  release(); render();
+}
+for (const el of document.querySelectorAll("#viewsw [data-v]"))
+  el.addEventListener("pointerdown", e => { setView(el.dataset.v); e.preventDefault(); });
+{ let v = null; try { v = localStorage.getItem("chickpad.view"); } catch (err) {} setView(v || "stick"); }
+
+// ---------------------------------------------------------------- buttons
+function press(k) {
+  if (k === "estop") { S.confirmFast = false; render(); }
+  else if (!driving() || (k === "jump" && !jumpReady())) return;
+  if ((k === "h_up" || k === "h_down") && S.front && !S.front.hips) { if (driving()) note("这个策略髋关节锁定，高度不可调"); return; }
+  send({ t:"b", k }); if (navigator.vibrate) navigator.vibrate(k === "estop" ? 120 : 25);
+}
+$("estop").addEventListener("pointerdown", e => { startUp(); release(); sendCmd(); press("estop"); e.preventDefault(); });
+$("hup").addEventListener("pointerdown", e => { press("h_up"); e.preventDefault(); });
+$("hdown").addEventListener("pointerdown", e => { press("h_down"); e.preventDefault(); });
+$("take").addEventListener("pointerdown", e => { send({ t:"take" }); e.preventDefault(); });
+function jumpState() {
+  if (S.front && (!S.front.running || S.front.mode !== "ppo")) return null;
+  return alive() && driving() && S.state === "RUN" ? S.st?.jk ?? null : null;
+}
+function jumpReady() { return jumpState() === 0; }
+let holdTimer = null;
+function startDown() {
+  const sb = $("start");
+  if (sb.classList.contains("dis") || holdTimer) return;
+  if (jumpReady()) { press("jump"); return; }
+  sb.classList.add("holding");
+  holdTimer = setTimeout(() => { holdTimer = null; sb.classList.remove("holding"); if (!sb.classList.contains("dis")) press("start"); }, HOLD_MS);
+}
+// ends a hold under way; also called by the e-stop, a lost focus / hidden page, a lost seat or connection (
+// the timer outlived an e-stop pressed while START was still down and sent START 0.5 s after the hold began)
+function startUp() { if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; } $("start").classList.remove("holding"); }
+$("start").addEventListener("pointerdown", e => { startDown(); e.preventDefault(); });
+for (const ev of ["pointerup", "pointercancel", "pointerleave"]) $("start").addEventListener(ev, startUp);
+document.addEventListener("contextmenu", e => e.preventDefault());
+
+// ---------------------------------------------------------------- keyboard
+const DRIVE = { KeyW:[0,-1], ArrowUp:[0,-1], KeyS:[0,1], ArrowDown:[0,1], KeyA:[-1,0], ArrowLeft:[-1,0],
+                KeyD:[1,0], ArrowRight:[1,0] };
+function keyDrive() {
+  if (S.ptr !== null) return;
+  let x = 0, y = 0;
+  for (const k of S.keys) { x += DRIVE[k][0]; y += DRIVE[k][1]; }
+  x = Math.max(-1, Math.min(1, x)); y = Math.max(-1, Math.min(1, y));
+  knob.classList.add("spring");
+  setStick(x, y, S.keys.size > 0 && driving());
+}
+window.addEventListener("keydown", e => {
+  if (e.code === "Space") { startUp(); release(); sendCmd(); if (!e.repeat) press("estop"); e.preventDefault(); return; }
+  if (e.target.tagName === "SELECT" || S.confirmFast || S.front?.busy || (S.front && !S.front.running)) return;
+  if (e.code in DRIVE) { if (driving()) { S.keys.add(e.code); keyDrive(); sendCmd(); } e.preventDefault(); return; }
+  if (e.repeat) return;
+  if (e.code === "Enter" || e.code === "NumpadEnter") startDown();
+  else if (e.code === "KeyJ") { if (jumpReady()) press("jump"); }
+  else if (e.key === "+" || e.key === "=") press("h_up");
+  else if (e.key === "-" || e.key === "_") press("h_down");
+});
+window.addEventListener("keyup", e => {
+  if (e.code in DRIVE) { S.keys.delete(e.code); keyDrive(); sendCmd(); }
+  if (e.code === "Enter" || e.code === "NumpadEnter") startUp();
+});
+
+if (DEMO) {                          // still pictures for looking at the design
+  S.open = DEMO !== "OFF"; S.role = DEMO === "VIEW" ? "viewer" : "driver"; S.taken = true;
+  S.state = { NOPROG:null, OFF:null, VIEW:"RUN" }[DEMO] !== undefined ? { NOPROG:null, OFF:null, VIEW:"RUN" }[DEMO] : DEMO;
+  S.st = { tilt:2.4, cmd:[S.state === "RUN" ? 0.21 : 0, S.state === "RUN" ? -0.35 : 0, 0.133], trot:[31, 30, 33, 32] };
+  $("rtt").textContent = "12";
+  const VW = new URLSearchParams(location.search).get("view"); if (VW === "dpad" || VW === "stick") setView(VW);
+  const JK = new URLSearchParams(location.search).get("jk"); if (JK !== null) S.st.jk = +JK;      // &jk=0|1|2 = with the jump key
+  if (DEMO === "RUN") setTimeout(() => { knob.classList.remove("spring"); setStick(0.35, -0.7, 1); }, 50);
+  if (DEMO === "DAMP") addLog("  8.005 RUN  -> DAMP (gamepad lost)");
+  if (DEMO === "CHECK") addLog("✓ 摇杆前推　还差：摇杆后拉、摇杆左推、急停");
+  const mode = new URLSearchParams(location.search).get("front");
+  if (mode) {
+    S.front = { mode, busy:"", note:"", running:true, hips:["ppo","v13p4"].includes(mode) };
+    bar();
+  }
+}
+connect(); render();
+</script>
+</body>
+</html>

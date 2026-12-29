@@ -1,0 +1,31 @@
+SpacemiT microchick
+Copyright 2026 SpacemiT (Hangzhou) Technology Co. Ltd.
+
+This product includes software developed at
+SpacemiT (Hangzhou) Technology Co. Ltd. (https://www.spacemit.com/).
+
+---------------------------------------------------------------------------
+Third-party Software Notices:
+---------------------------------------------------------------------------
+
+tests/cases/vendor/DM_Control_Python
+  Damiao motor example by cmjang (cmjang/DM_Control_Python @ 7da9387).
+  MIT License, see the LICENSE file in that directory.
+  Used by the protocol test only.
+
+External dependency (not bundled)
+  Damiao DM-IMU-L1 driver, dm-imu 1.0.0, https://pypi.org/project/dm-imu/1.0.0/
+
+hardware/assembly/chick_explode.html and hardware/assembly/shell.html
+  three.js r180 and OrbitControls. Both offline viewers include the full MIT
+  license from the three package pinned in hardware/assembly/package-lock.json.
+
+hardware/cad/vendor/three-r169
+  three.js r169. MIT License, see the LICENSE file in that directory.
+  Inlined into hardware/reference/assembly/screen_explode.html.
+
+Browser simulator dependencies
+  MuJoCo 3.17.0 © Google DeepMind, Apache-2.0 (see LICENSE).
+  https://github.com/google-deepmind/mujoco
+  Three.js 0.187.0 © Three.js Authors, MIT (see vendor/three/LICENSE).
+  https://github.com/mrdoob/three.js

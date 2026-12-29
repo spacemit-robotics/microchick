@@ -1,0 +1,44 @@
+{
+  "bundle_diameter_mm": 3.2,
+  "sample_spacing_mm": 0.5,
+  "axle_z_mm": [
+    -78.0,
+    -158.0
+  ],
+  "poses_per_side": 81,
+  "excluded_contacts": [
+    "own motor plug",
+    "own adapter socket"
+  ],
+  "routes": {
+    "left": {
+      "length_mm": 131.9,
+      "gaps_below_6_mm": {
+        "chassis_l": 0.65,
+        "chassis_r": 3.65,
+        "imu_dm_l1": 4.11,
+        "j3507_l": 0.61,
+        "left_0_pcb": 2.64,
+        "left_0_socket": 4.8,
+        "left_1_pcb": 1.4,
+        "usb_c_imu_plug": 4.57,
+        "wheel_left": 4.8
+      }
+    },
+    "right": {
+      "length_mm": 142.9,
+      "gaps_below_6_mm": {
+        "battery_6s850": 4.94,
+        "battery_strap": 2.31,
+        "chassis_l": 3.65,
+        "chassis_r": 0.65,
+        "imu_dm_l1": 5.4,
+        "j3507_r": 0.61,
+        "right_0_pcb": 4.23,
+        "right_0_socket": 5.0,
+        "right_1_pcb": 1.4,
+        "wheel_right": 3.04
+      }
+    }
+  }
+}

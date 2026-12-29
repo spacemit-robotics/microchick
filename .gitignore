@@ -1,0 +1,17 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.pytest_cache/
+.ruff_cache/
+.DS_Store
+*.log
+MUJOCO_LOG.TXT
+node_modules/
+/build/
+/dist/
+/web/assets/
+/web/vendor/
+/state/
+/runs/
+/models/v*/policy.*

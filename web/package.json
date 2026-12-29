@@ -1,0 +1,9 @@
+{
+  "name": "chick-web",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@mujoco/mujoco": "3.17.0",
+    "three": "0.187.0"
+  }
+}

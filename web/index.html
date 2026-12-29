@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>小鸡轮腿 · 仿真</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%23ffd34c'/%3E%3Cg fill='%23202d40'%3E%3Ccircle cx='10' cy='14' r='2.4'/%3E%3Ccircle cx='22' cy='14' r='2.4'/%3E%3C/g%3E%3Cpath d='M11 19h10l-5 6z' fill='%23ed811a'/%3E%3C/svg%3E">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #e3e8ee;
+    font: 13px/1.45 -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif; color: #1d2228; }
+  canvas { display: block; touch-action: none; }
+  .hidden { display: none !important; }
+  #loading { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 12px; background: #e3e8ee; transition: opacity .35s; z-index: 5; }
+  #loading.done { opacity: 0; pointer-events: none; }
+  #loading .title { font-size: 20px; font-weight: 600; }
+  #load-track { width: 260px; height: 4px; background: #c9d0d8; border-radius: 2px; overflow: hidden; }
+  #load-bar { height: 100%; width: 0; background: #e7a21a; transition: width .15s; }
+  #load-text.err { color: #b3261e; }
+  .panel { position: fixed; background: rgba(255,255,255,.78); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    border-radius: 10px; box-shadow: 0 1px 8px rgba(0,0,0,.08); padding: 10px 12px; pointer-events: none; }
+  #hud { top: 12px; left: 12px; min-width: 300px; }
+  #hud-main div { display: flex; align-items: center; gap: 8px; height: 22px; }
+  #hud-main b { width: 30px; font-weight: 600; color: #4a525c; }
+  .bar { position: relative; width: 110px; height: 6px; background: #dfe3e8; border-radius: 3px; overflow: hidden; }
+  .bar::after { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: #9aa3ad; }
+  .bar span { position: absolute; top: 0; bottom: 0; background: #e7a21a; border-radius: 3px; }
+  .num { width: 44px; text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+  .dim { color: #6b747e; font-variant-numeric: tabular-nums; }
+  #hud-sub { margin-top: 6px; color: #6b747e; font-size: 12px; }
+  #balance { margin-top: 6px; font-size: 12px; color: #4a525c; pointer-events: auto; }
+  #balance summary { width: fit-content; cursor: pointer; }
+  #balance p { margin: 5px 0 0; max-width: min(300px, 100vw - 48px); line-height: 1.6; }
+  #tools { right: 12px; top: 12px; pointer-events: auto; width: 278px; padding: 10px; }
+  #tools div { display: flex; gap: 5px; }
+  #tools button { color: #243143; font: inherit; font-weight: 600; cursor: pointer; flex: 1;
+    border-radius: 7px; border: 1px solid #ced6df; background: #fff; padding: 8px 3px; }
+  #tools button:hover { border-color: #768394; }
+  #tools button[aria-pressed=true] { color: #ffce45; background: #202d40; border-color: #202d40; }
+  #tools button:disabled { opacity: 0.5; cursor: default; }
+  #tools #rise { flex: 1.35; }
+  #tools #jump:not(:disabled) { background: #ffd34c; border-color: #ecc143; }
+  #hint { display: block; text-align: center; font-size: 12px; color: #4a525c; margin: 8px 0; }
+  @media (max-width: 720px) {
+    #hud { min-width: 0; max-width: calc(100vw - 48px); }
+    #tools { top: auto; bottom: 12px; right: 50%; transform: translateX(50%); }
+    #help { display: none; }
+  }
+  #help { left: 12px; bottom: 12px; font-size: 12.5px; }
+  #help table { border-collapse: collapse; }
+  #help td { padding: 1px 0; }
+  #help td:first-child { padding-right: 14px; white-space: nowrap; }
+  kbd { display: inline-block; min-width: 14px; padding: 0 5px; border: 1px solid #c3cad2; border-bottom-width: 2px;
+    border-radius: 4px; background: #fff; font: 11.5px/17px ui-monospace, Menlo, monospace; text-align: center; }
+  #toast { position: fixed; top: 18%; left: 50%; transform: translate(-50%, -6px); padding: 8px 16px; border-radius: 20px;
+    background: rgba(29,34,40,.82); color: #fff; font-size: 15px; opacity: 0; transition: opacity .2s, transform .2s;
+    pointer-events: none; }
+  #toast.show { opacity: 1; transform: translate(-50%, 0); }
+</style>
+<script type="importmap">
+  { "imports": { "three": "./vendor/three/three.module.js", "mujoco": "./vendor/mujoco/mujoco.js" } }
+</script>
+</head>
+<body>
+  <div id="loading"><div class="title">小鸡轮腿 · 仿真</div><div id="load-track"><div id="load-bar"></div></div>
+    <div id="load-text">启动中…</div></div>
+  <div id="hud" class="panel hidden">
+    <div id="hud-main"></div><div id="hud-sub"></div>
+    <details id="balance">
+      <summary>站立时，双轮会前后微调以保持平衡</summary>
+      <p>即使速度指令为零，控制策略仍会根据车身姿态和轮速调整力矩。我们会持续调优，减小车身摆幅，让小鸡在刹停和落地后更快站稳。</p>
+    </details>
+  </div>
+  <section id="tools" class="panel hidden" aria-label="仿真控制">
+    <div>
+      <button id="v5" aria-pressed="true" title="按 1 切换">常规 · 0.8 m/s</button>
+      <button id="v13p4" aria-pressed="false" title="按 2 切换">高速 · 4 m/s</button>
+    </div>
+    <span id="hint">按住 Shift + W 加速，松开减速</span>
+    <div>
+      <button id="jump">跳跃 · J</button>
+      <button id="rise">后倒起身 · F</button>
+      <button id="reset">重置 · R</button>
+    </div>
+  </section>
+  <div id="help" class="panel hidden"><table>
+    <tr><td><kbd>W</kbd><kbd>S</kbd> / <kbd>↑</kbd><kbd>↓</kbd></td><td>前进 / 后退（按住走，松开停）</td></tr>
+    <tr><td><kbd>A</kbd><kbd>D</kbd> / <kbd>←</kbd><kbd>→</kbd></td><td>左转 / 右转</td></tr>
+    <tr><td><kbd>Shift</kbd></td><td>按住加速</td></tr>
+    <tr><td><kbd>Q</kbd><kbd>E</kbd></td><td>蹲低 / 站高</td></tr>
+    <tr><td>鼠标拖小鸡</td><td>拽它、推它、拎起来</td></tr>
+    <tr><td>拖空白处 · 滚轮</td><td>转视角 · 缩放</td></tr>
+    <tr><td><kbd>J</kbd></td><td>直行或原地跳跃（常规模式）</td></tr>
+    <tr><td><kbd>P</kbd> <kbd>F</kbd> <kbd>R</kbd></td><td>推一把 · 后倒起身 · 重置</td></tr>
+    <tr><td><kbd>B</kbd> <kbd>C</kbd> <kbd>T</kbd></td><td>骨架/整机 · 视角跟随 · 慢动作</td></tr>
+    <tr><td><kbd>空格</kbd> <kbd>H</kbd></td><td>暂停 · 隐藏说明</td></tr>
+    <tr><td>手柄</td><td>左摇杆开车，右摇杆视角，LT/RT 高度，A 重置</td></tr>
+  </table></div>
+  <div id="toast"></div>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

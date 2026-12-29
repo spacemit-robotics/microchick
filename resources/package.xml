@@ -1,0 +1,2 @@
+<?xml version="1.0"?>
+<package format="3"><name>chick_description</name><version>0.1.0</version><description>Microchick robot description</description><maintainer email="promuggle@mail.com">spacemit-muggle</maintainer><license>Apache-2.0</license><buildtool_depend>ament_cmake</buildtool_depend></package>

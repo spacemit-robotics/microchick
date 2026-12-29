@@ -1,0 +1,403 @@
+[
+  {
+    "cable_d": 3.2,
+    "units": "mm",
+    "side": "left",
+    "poses": 81,
+    "lengths": {
+      "calf": [
+        113.0,
+        113.0
+      ],
+      "knee span": [
+        7.0,
+        9.8
+      ],
+      "thigh": [
+        56.5,
+        56.5
+      ],
+      "hip loop": [
+        23.0,
+        23.0
+      ],
+      "to adapter": [
+        152.7,
+        152.7
+      ]
+    },
+    "clearance": [
+      {
+        "section": "calf",
+        "part": "h3510_plug_l",
+        "clear": 0.1,
+        "at_axle_z": -124.0,
+        "point": [
+          -14.1,
+          63.5,
+          -102.0
+        ]
+      },
+      {
+        "section": "calf",
+        "part": "calf_l",
+        "clear": 0.2,
+        "at_axle_z": -109.0,
+        "point": [
+          -29.8,
+          56.5,
+          -86.9
+        ]
+      },
+      {
+        "section": "thigh",
+        "part": "thigh_l",
+        "clear": 0.2,
+        "at_axle_z": -78.0,
+        "point": [
+          -77.8,
+          41.2,
+          21.6
+        ]
+      },
+      {
+        "section": "hip loop",
+        "part": "thigh_l",
+        "clear": 0.2,
+        "at_axle_z": -78.0,
+        "point": [
+          -30.8,
+          41.2,
+          8.6
+        ]
+      },
+      {
+        "section": "knee span",
+        "part": "calf_l",
+        "clear": 0.6,
+        "at_axle_z": -78.0,
+        "point": [
+          -82.0,
+          49.0,
+          19.6
+        ]
+      },
+      {
+        "section": "thigh",
+        "part": "cover_rear",
+        "clear": 1.45,
+        "at_axle_z": -158.0,
+        "point": [
+          -63.6,
+          43.1,
+          -56.0
+        ]
+      },
+      {
+        "section": "to adapter",
+        "part": "chassis_l",
+        "clear": 1.56,
+        "at_axle_z": -78.0,
+        "point": [
+          9.0,
+          6.0,
+          42.5
+        ]
+      },
+      {
+        "section": "knee span",
+        "part": "thigh_l",
+        "clear": 1.9,
+        "at_axle_z": -152.0,
+        "point": [
+          -68.5,
+          49.0,
+          -49.0
+        ]
+      },
+      {
+        "section": "knee span",
+        "part": "cover_rear",
+        "clear": 2.04,
+        "at_axle_z": -158.0,
+        "point": [
+          -63.6,
+          45.0,
+          -56.0
+        ]
+      },
+      {
+        "section": "thigh",
+        "part": "pin_k_l",
+        "clear": 2.2,
+        "at_axle_z": -78.0,
+        "point": [
+          -72.5,
+          41.2,
+          20.1
+        ]
+      },
+      {
+        "section": "to adapter",
+        "part": "battery_strap",
+        "clear": 2.29,
+        "at_axle_z": -78.0,
+        "point": [
+          -49.0,
+          28.6,
+          26.2
+        ]
+      },
+      {
+        "section": "thigh",
+        "part": "calf_l",
+        "clear": 2.82,
+        "at_axle_z": -78.0,
+        "point": [
+          -81.6,
+          45.0,
+          22.7
+        ]
+      },
+      {
+        "section": "calf",
+        "part": "cover_rear",
+        "clear": 2.87,
+        "at_axle_z": -131.0,
+        "point": [
+          -77.2,
+          52.0,
+          -34.9
+        ]
+      },
+      {
+        "section": "calf",
+        "part": "thigh_l",
+        "clear": 2.99,
+        "at_axle_z": -126.0,
+        "point": [
+          -77.3,
+          52.0,
+          -33.2
+        ]
+      },
+      {
+        "section": "hip loop",
+        "part": "chassis_l",
+        "clear": 3.31,
+        "at_axle_z": -113.0,
+        "point": [
+          -30.9,
+          40.7,
+          -3.3
+        ]
+      },
+      {
+        "section": "to adapter",
+        "part": "thigh_l",
+        "clear": 3.6,
+        "at_axle_z": -92.0,
+        "point": [
+          -39.1,
+          37.8,
+          -8.3
+        ]
+      }
+    ]
+  },
+  {
+    "cable_d": 3.2,
+    "units": "mm",
+    "side": "right",
+    "poses": 81,
+    "lengths": {
+      "calf": [
+        113.0,
+        113.0
+      ],
+      "knee span": [
+        7.0,
+        9.8
+      ],
+      "thigh": [
+        56.5,
+        56.5
+      ],
+      "hip loop": [
+        23.0,
+        23.0
+      ],
+      "to adapter": [
+        78.8,
+        78.8
+      ]
+    },
+    "clearance": [
+      {
+        "section": "calf",
+        "part": "h3510_plug_r",
+        "clear": 0.1,
+        "at_axle_z": -124.0,
+        "point": [
+          -14.1,
+          -63.5,
+          -102.0
+        ]
+      },
+      {
+        "section": "calf",
+        "part": "calf_r",
+        "clear": 0.2,
+        "at_axle_z": -109.0,
+        "point": [
+          -29.8,
+          -56.5,
+          -86.9
+        ]
+      },
+      {
+        "section": "thigh",
+        "part": "thigh_r",
+        "clear": 0.2,
+        "at_axle_z": -78.0,
+        "point": [
+          -77.8,
+          -41.2,
+          21.6
+        ]
+      },
+      {
+        "section": "hip loop",
+        "part": "thigh_r",
+        "clear": 0.2,
+        "at_axle_z": -78.0,
+        "point": [
+          -30.8,
+          -41.2,
+          8.6
+        ]
+      },
+      {
+        "section": "knee span",
+        "part": "calf_r",
+        "clear": 0.6,
+        "at_axle_z": -78.0,
+        "point": [
+          -82.0,
+          -49.0,
+          19.6
+        ]
+      },
+      {
+        "section": "thigh",
+        "part": "cover_rear",
+        "clear": 1.45,
+        "at_axle_z": -158.0,
+        "point": [
+          -63.6,
+          -43.1,
+          -56.0
+        ]
+      },
+      {
+        "section": "knee span",
+        "part": "thigh_r",
+        "clear": 1.9,
+        "at_axle_z": -152.0,
+        "point": [
+          -68.5,
+          -49.0,
+          -49.0
+        ]
+      },
+      {
+        "section": "to adapter",
+        "part": "battery_strap",
+        "clear": 1.99,
+        "at_axle_z": -78.0,
+        "point": [
+          -49.0,
+          -28.2,
+          26.5
+        ]
+      },
+      {
+        "section": "knee span",
+        "part": "cover_rear",
+        "clear": 2.04,
+        "at_axle_z": -158.0,
+        "point": [
+          -63.6,
+          -45.0,
+          -56.0
+        ]
+      },
+      {
+        "section": "thigh",
+        "part": "pin_k_r",
+        "clear": 2.2,
+        "at_axle_z": -78.0,
+        "point": [
+          -72.5,
+          -41.2,
+          20.1
+        ]
+      },
+      {
+        "section": "thigh",
+        "part": "calf_r",
+        "clear": 2.82,
+        "at_axle_z": -78.0,
+        "point": [
+          -81.6,
+          -45.0,
+          22.7
+        ]
+      },
+      {
+        "section": "calf",
+        "part": "cover_rear",
+        "clear": 2.87,
+        "at_axle_z": -131.0,
+        "point": [
+          -77.2,
+          -52.0,
+          -34.9
+        ]
+      },
+      {
+        "section": "calf",
+        "part": "thigh_r",
+        "clear": 2.99,
+        "at_axle_z": -126.0,
+        "point": [
+          -77.3,
+          -52.0,
+          -33.2
+        ]
+      },
+      {
+        "section": "hip loop",
+        "part": "chassis_r",
+        "clear": 3.31,
+        "at_axle_z": -113.0,
+        "point": [
+          -30.9,
+          -40.7,
+          -3.3
+        ]
+      },
+      {
+        "section": "to adapter",
+        "part": "thigh_r",
+        "clear": 3.6,
+        "at_axle_z": -92.0,
+        "point": [
+          -39.1,
+          -37.8,
+          -8.3
+        ]
+      }
+    ]
+  }
+]

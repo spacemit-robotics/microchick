@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<package format="3">
+  <name>microchick</name>
+  <version>0.1.0</version>
+  <description>Microchick wheel-legged robot control, calibration and web remote</description>
+  <maintainer email="promuggle@mail.com">spacemit-muggle</maintainer>
+  <license>Apache-2.0</license>
+  <system_depend>curl</system_depend>
+  <system_depend>python3</system_depend>
+  <system_depend>python3-pip</system_depend>
+</package>

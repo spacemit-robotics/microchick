@@ -1,0 +1,48 @@
+name: Microchick
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: |
+            web/package-lock.json
+            hardware/assembly/package-lock.json
+      - run: python -m pip install -c hardware/cad/constraints.txt -e '.[sim,test,cad]'
+      - run: sh scripts/download_models.sh
+      - name: Check relocatable K1 runtime
+        run: |
+          PREFIX="$RUNNER_TEMP/staging" bash build.sh
+          mv "$RUNNER_TEMP/staging" "$RUNNER_TEMP/microchick"
+          cd "$RUNNER_TEMP/microchick"
+          export MICROCHICK_PYTHON="$(command -v python3)"
+          export MICROCHICK_STATE="$RUNNER_TEMP/uncalibrated"
+          bin/microchick --help
+          bin/microchick-run --help
+          bin/microchick-check status | grep hip_zero
+          cd share/microchick
+          PYTHONPATH=src:pylib python3 - <<'PY'
+          from pathlib import Path
+          import dm_imu, serial
+          for driver in (dm_imu, serial):
+              assert Path(driver.__file__).is_relative_to(Path.cwd() / "pylib")
+          PY
+      - run: python -m pytest -q
+      - run: sh scripts/prepare_web.sh
+      - run: python web/package_pages.py
+      - run: sh scripts/test_web.sh
+      - run: python hardware/shell-front-rear/generate.py
+      - run: python hardware/cad/check_release.py
+      - run: python hardware/shell-front-rear/visuals.py --check
+      - run: npm ci --prefix hardware/assembly
+      - run: python -m hardware.assembly.build --check

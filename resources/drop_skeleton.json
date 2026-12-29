@@ -1,0 +1,59 @@
+{
+ "parts": [
+  "shell_upper",
+  "shell_lower",
+  "wing_l",
+  "wing_r",
+  "tuft",
+  "beak",
+  "pocket_l",
+  "pocket_r",
+  "magnet_head_0",
+  "magnet_post_0",
+  "magnet_head_1",
+  "magnet_post_1",
+  "magnet_head_2",
+  "magnet_post_2",
+  "magnet_head_3",
+  "magnet_post_3",
+  "tail_hatch",
+  "magnet_hatch",
+  "steel_disc_hatch",
+  "power_button",
+  "speaker_mic",
+  "eye_lcd_l",
+  "eye_holder_l",
+  "eye_lcd_r",
+  "eye_holder_r",
+  "camera"
+ ],
+ "mass": 0.37699000000000005,
+ "com": [
+  -0.01676146829617133,
+  0.00046115132971938507,
+  0.02869521034710352
+ ],
+ "I": [
+  [
+   0.002113775355369067,
+   -3.3743973876618264e-06,
+   -0.00011204925847584576
+  ],
+  [
+   -3.3743973876618264e-06,
+   0.0020650096545641447,
+   2.3828203609471358e-05
+  ],
+  [
+   -0.00011204925847584576,
+   2.3828203609471358e-05,
+   0.0019190485951112463
+  ]
+ ],
+ "base_mass_full": 1.07787,
+ "base_com_full": [
+  -0.0123199,
+  6.22011e-05,
+  0.0140843
+ ]
+}

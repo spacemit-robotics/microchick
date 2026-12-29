@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Microchick · 整机互动装配</title>
+    <style>
+      /*STYLE*/
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="identity">
+        /*MARK*/<strong>Microchick</strong>
+        <h1>装配手册</h1>
+      </div>
+      <nav aria-label="装配章节" id="chapters"></nav>
+      <div class="notice">
+        <svg viewBox="0 0 24 24">
+          <path
+            d="M8 7H4v4a4 4 0 0 0 8 0V7H8m-2 0V3m4 4V3m-2 12v3a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2v-1m-1-7 3-4-1 5h4l-4 5"
+          /></svg
+        >装配前拔下电池 XT30
+      </div>
+    </header>
+    <main>
+      <section aria-label="装配模型">
+        <div class="bar">
+          <div class="tools">
+            <button id="shell" title="切换外壳显示">隐藏外壳</button>
+            <button id="underside" hidden>板底特写</button>
+            <button id="ghost">透视</button><button id="fix">紧固件</button><button id="labels">标注</button>
+          </div>
+          <div class="tools">
+            <select id="cut" aria-label="剖切方向">
+              <option value="">不剖切</option>
+              <option value="y">左右剖</option>
+              <option value="x">前后剖</option>
+              <option value="z">上下剖</option>
+            </select>
+            <input id="clip" type="range" min="-100" max="100" value="0" hidden aria-label="剖切位置" />
+            <button id="home" title="复位视角" aria-label="复位视角">
+              <svg viewBox="0 0 24 24"><path d="M4 9a8 8 0 1 1 0 6m0-6V4m0 5h5" /></svg><span>复位</span>
+            </button>
+          </div>
+        </div>
+        <div id="stage">
+          <canvas id="canvas" aria-label="可拖动的三维整机模型"></canvas>
+          <img id="poster" src="data:image/png;base64,/*POSTER*/" alt="前壳、后壳与轮腿骨架" hidden />
+          <img id="hipPoster" src="data:image/png;base64,/*HIP-POSTER*/" alt="左髋线接前端，右髋线沿电池右侧接后端" hidden />
+          <svg id="overlay" aria-hidden="true"></svg>
+          <div id="orient"></div>
+          <div id="pick"><span id="label"></span></div>
+        </div>
+        <div id="pathSummary" hidden>
+          <div id="chain"></div>
+          <div id="hipViews" role="group" aria-label="髋电机走线视角" hidden></div>
+          <small id="pathNote">连接示意 · 不表示实际布线路径</small>
+        </div>
+        <div id="timeline">
+          <button id="play">播放</button>
+          <input type="range" id="slider" min="0" max="1000" value="0" aria-label="动画进度" />
+          <output id="percent" for="slider"></output>
+          <button id="back" title="上一步" aria-label="上一步">
+            <svg viewBox="0 0 24 24"><path d="m14 6-6 6 6 6" /></svg>
+          </button>
+          <button id="forward">下一步</button>
+        </div>
+      </section>
+      <aside>
+        <div class="asideTop">
+          <span id="index"></span
+          ><select id="jump" aria-label="跳到装配步骤"></select>
+        </div>
+        <h2 id="title"></h2>
+        <div id="supply"></div>
+        <div id="paths" role="group" aria-label="选择接线" hidden></div>
+        <p id="text" aria-live="polite"></p>
+        <div class="tip"><b id="tipTitle">安装检查</b><span id="tip"></span></div>
+        <div id="list"></div>
+        <button id="start">从底盘开始装配</button>
+      </aside>
+    </main>
+    <footer>
+      <span>Microchick　/　黄色前后分壳</span
+      ><span>装配图省略螺纹，电控和接头为简化外形。合壳前请带线试装。</span>
+    </footer>
+    <script>
+      /*THREE-LICENSE*/
+      const PARTS=/*ASSETS*/;
+    </script>
+    <script>
+      /*VIEWER*/
+    </script>
+  </body>
+</html>

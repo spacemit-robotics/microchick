@@ -1,0 +1,15 @@
+[Unit]
+Description=Microchick robot remote on port 8080
+After=network.target
+
+[Service]
+WorkingDirectory=/root/microchick
+ExecStart=/root/microchick/bin/microchick serve
+Restart=on-failure
+RestartSec=2
+# Allow the supervisor to stop the controller via SIGINT first.
+KillMode=mixed
+TimeoutStopSec=20
+
+[Install]
+WantedBy=multi-user.target
