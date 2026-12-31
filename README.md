@@ -13,7 +13,7 @@
 </p>
 
 <p align="center">
-  <a href="web/README.md">浏览器仿真</a> ·
+  <a href="https://spacemit-robotics.github.io/microchick/"><strong>在线仿真</strong></a> ·
   <a href="hardware/print/README.md">3D 打印</a> ·
   <a href="hardware/assembly/README.md">互动装配</a> ·
   <a href="docs/bringup.md">K1 部署</a>
@@ -74,7 +74,7 @@ PREFIX=/opt/microchick bash build.sh
 <details>
 <summary>开发与验证</summary>
 
-[控制代码](src/microchick/) · [仿真模型](resources/README.md) · [策略权重](models/README.md) · [训练与评估](training/README.md)
+[仿真指南](web/README.md) · [控制代码](src/microchick/) · [仿真模型](resources/README.md) · [策略权重](models/README.md) · [训练与评估](training/README.md)
 
 在仓库根目录执行。推荐 Python 3.12，浏览器测试还需要 Node.js 22、npm 和 Chrome 或 Chromium。
 
