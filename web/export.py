@@ -13,7 +13,6 @@ import sys
 import mujoco
 import numpy as np
 
-HERE = os.path.dirname(os.path.abspath(__file__))
 from microchick.paths import ROOT
 
 from microchick.control import config as C
@@ -21,6 +20,7 @@ from microchick.policy import spec
 from microchick.policy.teacher import hip_table
 from microchick.simulation.env import ChickEnv, shell_visuals, training_xml
 
+HERE = os.path.dirname(os.path.abspath(__file__))
 MJCF = os.path.join(ROOT, "resources/mjcf/chick.xml")
 MESHES = os.path.join(ROOT, "resources/meshes")
 STRIP = (r"<mesh [^>]*/>\s*", r"<geom name=\"v_[^\"]*\" type=\"mesh\"[^>]*/>\s*")   # = training_xml's two strips
@@ -131,7 +131,12 @@ def main():
         builds=builds, table=table, policy=policy, normal=normal, fast=fast, rise=rise, jump=jump)
     json.dump(scene, open(os.path.join(a.out, "scene.json"), "w"))
     print("exported %d meshes, %d start states, policy %s -> %s" % (len(files), len(table), policy["source"], a.out))
-    print("builds:", {b: round(v["mass"], 4) for b, v in builds.items()}, "hidden in skeleton:", len(builds["skeleton"]["hide"]))
+    print(
+        "builds:",
+        {b: round(v["mass"], 4) for b, v in builds.items()},
+        "hidden in skeleton:",
+        len(builds["skeleton"]["hide"]),
+    )
 
 
 if __name__ == "__main__":

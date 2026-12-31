@@ -41,7 +41,8 @@ Y_OUT = P.Y_CALF[1] + R + GAP  # on the calf outer face
 Y_CALF = 0.5 * (P.Y_CALF[0] + P.Y_CALF[1])  # beside the calf edge, mid layer
 Y_TH = P.Y_THIGH[0] - R - GAP  # under the thigh (channel)
 Y_RETURN = 37.8  # nominal return leg of the hip loop, inboard of the moving thigh
-hw = lambda d: 10.0 - 2.0 * d / np.linalg.norm(K - W)  # calf plate half-width at d from W
+def hw(d):
+    return 10.0 - 2.0 * d / np.linalg.norm(K - W)  # calf plate half-width at d from W
 L = np.linalg.norm(K - W)
 calf_nodes = [
     P3(W + 27.2 * u, 63.5),

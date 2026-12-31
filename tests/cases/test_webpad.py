@@ -1,4 +1,5 @@
-"""src/microchick/teleop/webpad.py without hardware: the real server process + WebSocket pages (a tiny client below) + the WebPad the
+"""src/microchick/teleop/webpad.py without hardware: the real server process + WebSocket pages (a tiny client
+below) + the WebPad the
 loop reads. Runs on the PC and on the K1. Also exercise microchick-check webpad against scripted pages."""
 import base64
 import json
@@ -113,8 +114,14 @@ def main():
         ok(pad.lost, "a page that has not sent anything is not a link")
         a.send(t="c", vx=0.5, wz=-0.25, dm=1)
         settle(pad)
-        ok(abs(pad.axis(W.AX_VX) - 0.5) < 1e-6 and abs(pad.axis(W.AX_WZ) + 0.25) < 1e-6 and pad.keys.get(W.KEY_DEADMAN) == 1
-           and not pad.lost and not pad.stale, "stick + deadman arrive: %s" % pad.axes)
+        ok(
+            abs(pad.axis(W.AX_VX) - 0.5) < 1e-6
+            and abs(pad.axis(W.AX_WZ) + 0.25) < 1e-6
+            and pad.keys.get(W.KEY_DEADMAN) == 1
+            and not pad.lost
+            and not pad.stale,
+            "stick + deadman arrive: %s" % pad.axes,
+        )
         a.send(t="c", vx=0.05, wz=7, dm=1)
         settle(pad)
         ok(pad.axis(W.AX_VX) == 0.0 and pad.axis(W.AX_WZ) == 1.0, "deadzone and clamp")
@@ -125,14 +132,19 @@ def main():
         a.send(t="c", vx=0, wz=0, dm=0)
         settle(pad)
         ok(p1 == [W.KEY_START] and pad.take_presses() == [], "START pressed once: %s" % p1)
-        a.send(t="b", k="h_up"); a.send(t="b", k="h_down"); a.send(t="b", k="h_up")
+        a.send(t="b", k="h_up")
+        a.send(t="b", k="h_down")
+        a.send(t="b", k="h_up")
         settle(pad)
         p = pad.take_presses()
         ok(p == [W.KEY_H_UP, W.KEY_H_DOWN, W.KEY_H_UP], "height presses in order: %s" % p)
         a.send(t="b", k="jump")
         settle(pad)
         p = pad.take_presses()
-        ok(p == [W.KEY_JUMP] and "jump" not in W.PADMAP, "the jump button arrives as its own key (not in the calibrated pad map): %s" % p)
+        ok(
+            p == [W.KEY_JUMP] and "jump" not in W.PADMAP,
+            "the jump button arrives as its own key (not in the calibrated pad map): %s" % p,
+        )
 
         b = Page()
         time.sleep(0.1)
@@ -146,7 +158,8 @@ def main():
         settle(pad)
         ok(pad.take_presses() == [W.KEY_ESTOP], "viewer's E-STOP counts")
 
-        a.take(); b.take()
+        a.take()
+        b.take()
         pad.report(state="RUN", tilt=1.5, cmd=[0.1, 0.0, 0.15], trot=[30, 31, 32, 33], late=0)
         pad.log("12.000 RUN  hello")
         time.sleep(0.15)
@@ -160,7 +173,10 @@ def main():
         c3.send(t="ping", ts=42)
         time.sleep(0.1)
         ok(c3.take("pong") == [{"t": "pong", "ts": 42}], "ping -> pong")
-        c3.raw(b"not json"); c3.raw(b"[1,2]"); c3.raw(b'{"t":"b","k":"nope"}'); c3.raw(b'{"t":"c","vx":"x"}')
+        c3.raw(b"not json")
+        c3.raw(b"[1,2]")
+        c3.raw(b'{"t":"b","k":"nope"}')
+        c3.raw(b'{"t":"c","vx":"x"}')
         time.sleep(0.1)
         c3.close()
 
@@ -168,9 +184,9 @@ def main():
         settle(pad)
         t0 = time.monotonic()
         ok(pad.axis(W.AX_VX) == 1.0, "driving again after the junk frames")
-        b.send(t="ping", ts=1)                      # the viewer's page keeps pinging as a real page does (every second);
+        b.send(t="ping", ts=1)  # the viewer's page keeps pinging as a real page does (every second);
         time.sleep(W.STALE_S + 0.1)                 # without it b was silent for about the server's 3 s and lost its
-        pad.poll()                                  # connection on a slow machine 
+        pad.poll()                                  # connection on a slow machine
         ok(pad.axis(W.AX_VX) == 0.0 and pad.axis(W.AX_WZ) == 0.0 and pad.keys.get(W.KEY_DEADMAN) == 0 and not pad.lost,
            "silent %.2f s: sticks zero, deadman off, not lost yet" % (time.monotonic() - t0))
         b.send(t="ping", ts=2)
@@ -184,7 +200,8 @@ def main():
         settle(pad)
         ok(not pad.lost, "link back with the driver's next packet")
 
-        a.take(); b.take()
+        a.take()
+        b.take()
         b.send(t="take")
         time.sleep(0.1)
         ok(b.role() == "driver" and a.role() == "viewer", "take over")
@@ -210,26 +227,52 @@ def main():
         time.sleep(W.SEAT_S + 0.2)                  # d says nothing more, without closing (WiFi drop)
         f = Page()
         time.sleep(0.1)
-        ok(f.role() == "driver", "driver silent %.1f s: the next page gets the seat (reconnect after a WiFi drop)" % (W.SEAT_S + 0.3))
+        ok(
+            f.role() == "driver",
+            "driver silent %.1f s: the next page gets the seat (reconnect after a WiFi drop)" % (W.SEAT_S + 0.3),
+        )
         d.send(t="c", vx=1, wz=0, dm=1)
         f.send(t="c", vx=0.3, wz=0, dm=1)
         settle(pad)
         ok(abs(pad.axis(W.AX_VX) - 0.3) < 1e-6, "the page that lost the seat cannot drive")
-        d.close(); a.close(); f.close()
+        d.close()
+        a.close()
+        f.close()
         time.sleep(0.1)
 
         # a WebPad that meets a server with a history: no presses out of the past, but an E-STOP in flight counts
         u = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         pad.take_presses()
-        for m in ({"sid": "other", "live": 1, "vx": 0, "wz": 0, "dm": 0, "n": {"start": 5, "estop": 2, "h_up": 1, "h_down": 0}},
-                  {"sid": "other", "live": 1, "vx": 0, "wz": 0, "dm": 0, "n": {"start": 5, "estop": 2, "h_up": 1, "h_down": 0}}):
+        for m in (
+            {
+                "sid": "other",
+                "live": 1,
+                "vx": 0,
+                "wz": 0,
+                "dm": 0,
+                "n": {"start": 5, "estop": 2, "h_up": 1, "h_down": 0},
+            },
+            {
+                "sid": "other",
+                "live": 1,
+                "vx": 0,
+                "wz": 0,
+                "dm": 0,
+                "n": {"start": 5, "estop": 2, "h_up": 1, "h_down": 0},
+            },
+        ):
             u.sendto(json.dumps(m).encode(), ("127.0.0.1", CMD))
         settle(pad)
         ok(pad.take_presses() == [], "another server's old counters press nothing")
-        u.sendto(json.dumps({"sid": "third", "live": 0, "n": {"start": 9, "estop": 4}, "ev": "estop"}).encode(), ("127.0.0.1", CMD))
+        u.sendto(
+            json.dumps({"sid": "third", "live": 0, "n": {"start": 9, "estop": 4}, "ev": "estop"}).encode(),
+            ("127.0.0.1", CMD),
+        )
         u.sendto(b"junk", ("127.0.0.1", CMD))
-        u.sendto(json.dumps({"sid": "third", "live": 1, "vx": 0, "wz": 0, "dm": 0, "n": {"start": 10, "estop": 4}}).encode(),
-                 ("127.0.0.1", CMD))
+        u.sendto(
+            json.dumps({"sid": "third", "live": 1, "vx": 0, "wz": 0, "dm": 0, "n": {"start": 10, "estop": 4}}).encode(),
+            ("127.0.0.1", CMD),
+        )
         settle(pad)
         p = pad.take_presses()
         ok(p == [W.KEY_ESTOP, W.KEY_START], "first datagram = an E-STOP press counts; later START counts once: %s" % p)
@@ -287,9 +330,14 @@ def check_step(pad):
     c = check.cmd_webpad(c, timeout=10, say=said.append, pad=pad)
     th.join()
     time.sleep(0.2)
-    lines = [m["line"] for m in pg.take("l") if "✓" in m["line"]]   # without the backlog of older lines
-    ok(c["ports"]["pad"] == "web" and c["pad"] == W.PADMAP and "pad" in c["done"] and not [m for m in CAL.missing(c) if "pad" in m],
-       "check: all nine controls seen -> mapping written, step marked")
+    lines = [m["line"] for m in pg.take("l") if "✓" in m["line"]]  # without the backlog of older lines
+    ok(
+        c["ports"]["pad"] == "web"
+        and c["pad"] == W.PADMAP
+        and "pad" in c["done"]
+        and not [m for m in CAL.missing(c) if "pad" in m],
+        "check: all nine controls seen -> mapping written, step marked",
+    )
     ok(len(lines) == 9 and "全部通过" in lines[-1], "check: the page was told each tick (%d lines)" % len(lines))
     ok("长按上电" in said[-10] and said[-9:] == lines, "the terminal and browser show the same instructions")
     st = pg.take("s")

@@ -1,7 +1,8 @@
 """MuJoCo robot behind the fake hardware of src/microchick/simulation/fakehw.py, on a virtual clock: the real controller
 (src/microchick/control/controller.py) talks bytes to it exactly as to the DM-USB2CAN and the DM-IMU-L1.
 
-Model = the training model (microchick.simulation.env.training_xml: meshes stripped, build variant from drop_skeleton.json) with
+Model = the training model (microchick.simulation.env.training_xml: meshes stripped, build variant from
+drop_skeleton.json) with
 the hip servos turned back into torque motors: the hip PD runs inside the fake motor from the MIT commands, every
 physics step (default 0.5 ms, the CAD model's own step; training used 1 ms with MuJoCo's position actuator).
 A "hand" (spring-damper on the body pose) holds the robot upright until release(); kick() adds a body velocity

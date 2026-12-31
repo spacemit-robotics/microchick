@@ -1,7 +1,8 @@
 """DM-IMU-L1 over USB through Damiao's own driver (dm-imu 1.0.0): body rates and gravity direction in the
 robot frame (x forward, y left, z up - the frame the policy was trained in).
   mounting: v_robot = R_mount @ v_imu (state/calib.json, from microchick-check imu)
-  g_b = gravity direction in the body frame = -(third row of the body->world rotation), as in microchick.simulation.env.ChickEnv.measure;
+  g_b = gravity direction in the body frame = -(third row of the body->world rotation), as in
+  microchick.simulation.env.ChickEnv.measure;
   quat_conj says whether the module's quaternion is world->body (fixed at calibration against the accelerometer)."""
 import time
 
@@ -20,7 +21,10 @@ def quat_R(q):
 class Imu:
     def __init__(self, port=None, transport=None, R_mount=None, quat_conj=False, clock=time.monotonic):
         if transport is None and port is not None:
-            from microchick.drivers.ports import RawSerial      # vendor SerialTransport re-sets the pyserial timeout (tcsetattr) every read
+            from microchick.drivers.ports import (
+                RawSerial,
+            )  # vendor SerialTransport re-sets the pyserial timeout (tcsetattr) every read
+
             transport = RawSerial(port)
         self.dev = ImuUSB(port, transport=transport, timeout=0.3)
         self.dev.open()

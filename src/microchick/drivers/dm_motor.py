@@ -102,7 +102,7 @@ class MotorBus:
     # ---------------------------------------------------------------- send
     def _send(self, can_id, data):
         self.port.write(can_frame(can_id, data))
-        if can_id == 0x7FF:              # refresh (a command sent now): a feedback frame answers it, but sent by the bus
+        if can_id == 0x7FF:  # refresh (a command sent now): a feedback frame answers it, but sent by the bus
             m = self.by_slave.get(data[0] | data[1] << 8)
             if m is not None and data[2] == 0xCC:
                 m.sent.append(None)
@@ -174,7 +174,7 @@ class MotorBus:
             m.tau = u2f((d[4] & 0xF) << 8 | d[5], -m.tmax, m.tmax, 12)
         m.t_mos, m.t_rotor = d[6], d[7]
         m.stamp = now
-        m.t_send = m.sent.pop(0) if m.sent else None      # one reply per command, in order; after losses one off at most
+        m.t_send = m.sent.pop(0) if m.sent else None  # one reply per command, in order; after losses one off at most
         if len(m.sent) > 8:                                  # back after a silence: start over with the next command
             m.sent = []
         m.n_fb += 1
@@ -198,4 +198,9 @@ class MotorBus:
             m.pmax = float(self.read_reg(m, RID_PMAX, sleep=sleep))
             m.vmax = float(self.read_reg(m, RID_VMAX, sleep=sleep))
             m.tmax = float(self.read_reg(m, RID_TMAX, sleep=sleep))
-            assert all(np.isfinite([m.pmax, m.vmax, m.tmax])) and min(m.pmax, m.vmax, m.tmax) > 0, (m.name, m.pmax, m.vmax, m.tmax)
+            assert all(np.isfinite([m.pmax, m.vmax, m.tmax])) and min(m.pmax, m.vmax, m.tmax) > 0, (
+                m.name,
+                m.pmax,
+                m.vmax,
+                m.tmax,
+            )

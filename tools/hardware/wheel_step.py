@@ -14,7 +14,8 @@
         torque follows the MIT law.
 Every tick (500 Hz) goes to state/calib-logs/wheel-step-<mode>-<time>.csv. Only the wheel under test is enabled;
 it stops when the wheel passes 120 rad/s (air) / 15 rad/s (grip), a hip passes 25 rad/s or is 0.35 rad off its target,
-or the motor leaves the enabled state; every exit path disables all motors. Model frame everywhere (calib sign applied): forward = positive.
+or the motor leaves the enabled state; every exit path disables all motors. Model frame everywhere (calib sign
+applied): forward = positive.
 Use these measurements to estimate actuator lag and wheel slip."""
 import os
 import signal
@@ -160,7 +161,8 @@ def analyse_hip(R, kp, kd):
     drive (fakehw tau_lp / vel_lp).
     Also the overshoot read straight from the samples and the reported torque against the law computed from the
     reported angle and speed (gain and lag, least squares; at 500 Hz a torque peak shorter than ~4 ms is seen only in
-    part, so with an ideal, strongly damped drive the gain reads low). -> dict of medians over the jumps + "jumps" (list)."""
+    part, so with an ideal, strongly damped drive the gain reads low). -> dict of medians over the jumps + "jumps"
+    (list)."""
     ph, ts, tf, qt, q, dq, tfb = R[:, 2], R[:, 0], R[:, 1], R[:, 3], R[:, 4], R[:, 5], R[:, 6]
     hold = np.where(ph == HPH["hold"])[0]
     jumps = [i for i in hold if i > 0 and abs(qt[i] - qt[i - 1]) > 1e-6 and ph[i - 1] != HPH["damp"]]
@@ -188,11 +190,18 @@ def analyse_hip(R, kp, kd):
         e, td, w, z, A = best
         fin = float(np.median(y[int(len(y) * 0.8):]))
         # far above critical damping the response is one slow pole kp / kd: the inertia cannot be read from it
-        r = dict(jump=float(jump), dead_ms=td * 1e3, wn=w, zeta=z, amp=A, j_eff=kp / w ** 2 if z < 1.5 else float("nan"),
-                 kd_eff=2 * z * kp / w,
-                 overshoot=float(y.max() / fin - 1.0) if fin > 0.2 else float("nan"),
-                 ring_hz=float(w * np.sqrt(1 - z * z) / 2 / np.pi) if z < 1 else float("nan"),
-                 rms=float(np.sqrt(e / len(y))))
+        r = dict(
+            jump=float(jump),
+            dead_ms=td * 1e3,
+            wn=w,
+            zeta=z,
+            amp=A,
+            j_eff=kp / w**2 if z < 1.5 else float("nan"),
+            kd_eff=2 * z * kp / w,
+            overshoot=float(y.max() / fin - 1.0) if fin > 0.2 else float("nan"),
+            ring_hz=float(w * np.sqrt(1 - z * z) / 2 / np.pi) if z < 1 else float("nan"),
+            rms=float(np.sqrt(e / len(y))),
+        )
         out.append(r)
     res = {k: float(np.nanmedian([r[k] for r in out])) if np.isfinite([r[k] for r in out]).any() else float("nan")
            for k in ("dead_ms", "wn", "zeta", "amp", "j_eff", "kd_eff", "overshoot", "ring_hz", "rms")} if out else {}
@@ -265,7 +274,9 @@ def analyse_ramp(R, mass):
     i = mv[0] - 2
     tau = abs(cmd[i])
     n = mass * 9.81 / 2
-    return dict(broke=True, tau=float(tau), tau_fb=float(abs(tfb[i])), force=float(tau / R_WHEEL), mu=float(tau / R_WHEEL / n))
+    return dict(
+        broke=True, tau=float(tau), tau_fb=float(abs(tfb[i])), force=float(tau / R_WHEEL), mu=float(tau / R_WHEEL / n)
+    )
 
 
 def main():
@@ -286,7 +297,9 @@ def main():
         kd = float(sys.argv[4]) if len(sys.argv) > 4 else spec.HIP_KV
         assert 0.02 <= x <= 0.10 and 5.0 <= kp <= 40.0 and 0.0 <= kd <= 2.0, "hip: STEP 0.02..0.10, KP 5..40, KD 0..2"
     else:
-        assert (0.01 <= x <= 0.06) if mode == "air" else (0.05 <= x <= 0.45), "air: TAU 0.01..0.06, grip: TMAX 0.05..0.45"
+        assert (0.01 <= x <= 0.06) if mode == "air" else (0.05 <= x <= 0.45), (
+            "air: TAU 0.01..0.06, grip: TMAX 0.05..0.45"
+        )
     for s in (signal.SIGHUP, signal.SIGTERM):
         signal.signal(s, lambda *a: sys.exit("signal"))
     c = CAL.load(CAL.PATH)
@@ -325,14 +338,34 @@ def main():
                 time.sleep(0.05)
             allrows.append(np.c_[np.full(len(R), wi), np.zeros(len(R)), R])
             a = analyse_hip(R, kp, kd)
-            print("%s (%d jumps of %.3f rad, kp %.0f / kd %.2f): dead time %.1f ms, overshoot %.0f %%, rings at %s, damping "
-                  "ratio of the fitted second order %.2f, damping as applied %.2f N m s/rad (set %.2f; holds when it does "
-                  "not ring), settles at %.2f of the jump, fit error %.3f of the jump; reported torque = %.2f x the MIT law "
-                  "%.1f ms late, T rotor %s" % (
-                      name, len(a["jumps"]), x, kp, kd, a["dead_ms"], 100 * a["overshoot"],
-                      "%.0f Hz" % a["ring_hz"] if np.isfinite(a["ring_hz"]) else "- (no ringing)", a["zeta"], a["kd_eff"],
-                      kd, a["amp"], a["rms"], a.get("tau_gain", float("nan")), a.get("tau_lag_ms", float("nan")),
-                      m.t_rotor), flush=True)
+            print(
+                "%s (%d jumps of %.3f rad, kp %.0f / kd %.2f): dead time %.1f ms, overshoot %.0f %%, rings at %s, "
+                "damping "
+                "ratio of the fitted second order %.2f, damping as applied %.2f N m s/rad (set %.2f; "
+                "holds when it does "
+                "not ring), settles at %.2f of the jump, fit error %.3f of the jump; "
+                "reported torque = %.2f x the MIT law "
+                "%.1f ms late, T rotor %s"
+                % (
+                    name,
+                    len(a["jumps"]),
+                    x,
+                    kp,
+                    kd,
+                    a["dead_ms"],
+                    100 * a["overshoot"],
+                    "%.0f Hz" % a["ring_hz"] if np.isfinite(a["ring_hz"]) else "- (no ringing)",
+                    a["zeta"],
+                    a["kd_eff"],
+                    kd,
+                    a["amp"],
+                    a["rms"],
+                    a.get("tau_gain", float("nan")),
+                    a.get("tau_lag_ms", float("nan")),
+                    m.t_rotor,
+                ),
+                flush=True,
+            )
             time.sleep(0.5)
         for wi, name in enumerate(() if mode == "hip" else ("wheel_l", "wheel_r")):
             m, sign = M[name], float(c["motors"][name]["sign"])
@@ -343,7 +376,11 @@ def main():
                     time.sleep(0.02)
                     bus.enable(m)              # frames follow at once: the motor's own comm timeout is 50 ms
                     try:
-                        R = step_run(bus, m, sign, direction * x) if mode == "air" else ramp_run(bus, m, sign, direction, x)
+                        R = (
+                            step_run(bus, m, sign, direction * x)
+                            if mode == "air"
+                            else ramp_run(bus, m, sign, direction, x)
+                        )
                     except Stop as e:
                         print("%s: stopped - %s" % (name, e), flush=True)
                         raise
@@ -354,18 +391,49 @@ def main():
                     res.append(analyse_step(R) if mode == "air" else analyse_ramp(R, mass))
                     time.sleep(0.4)
             if mode == "air":
-                med = lambda k: float(np.nanmedian([r.get(k, np.nan) for r in res]))
-                print("%s (step %.3f N m, %d runs): dead time %.1f ms, first acceleration %.0f rad/s2 per N m (free model "
-                      "wheel %.0f), speed time constant %.0f ms (model 71), reported / commanded torque %.2f after %.1f ms, "
-                      "coasting slows by %.0f rad/s2 at %.0f rad/s (= %.4f N m of friction for the model wheel), T rotor %s" % (
-                          name, x, len(res), med("dead_ms"), med("acc_per_nm"), 1 / J_MODEL, med("t_const_ms"),
-                          med("tau_ratio"), med("rise_ms"), med("coast_dec"), med("coast_v"), med("coast_dec") * J_MODEL,
-                          m.t_rotor), flush=True)
+                def med(k):
+                    return float(np.nanmedian([r.get(k, np.nan) for r in res]))
+
+                print(
+                    "%s (step %.3f N m, %d runs): dead time %.1f ms, "
+                    "first acceleration %.0f rad/s2 per N m (free model "
+                    "wheel %.0f), speed time constant %.0f ms (model 71), "
+                    "reported / commanded torque %.2f after %.1f ms, "
+                    "coasting slows by %.0f rad/s2 at %.0f rad/s (= %.4f N m of friction for the model wheel), "
+                    "T rotor %s"
+                    % (
+                        name,
+                        x,
+                        len(res),
+                        med("dead_ms"),
+                        med("acc_per_nm"),
+                        1 / J_MODEL,
+                        med("t_const_ms"),
+                        med("tau_ratio"),
+                        med("rise_ms"),
+                        med("coast_dec"),
+                        med("coast_v"),
+                        med("coast_dec") * J_MODEL,
+                        m.t_rotor,
+                    ),
+                    flush=True,
+                )
             else:
                 for r in res:
-                    print("%s: %s" % (name, ("breaks away at %.3f N m (reported %.3f) = %.2f N at the tyre, friction "
-                                               "coefficient %.2f with %.2f kg on two wheels" % (r["tau"], r["tau_fb"], r["force"], r["mu"], mass))
-                                      if r["broke"] else "holds up to %.3f N m" % r["tau"]), flush=True)
+                    print(
+                        "%s: %s"
+                        % (
+                            name,
+                            (
+                                "breaks away at %.3f N m (reported %.3f) = %.2f N at the tyre, friction "
+                                "coefficient %.2f with %.2f kg on two wheels"
+                                % (r["tau"], r["tau_fb"], r["force"], r["mu"], mass)
+                            )
+                            if r["broke"]
+                            else "holds up to %.3f N m" % r["tau"],
+                        ),
+                        flush=True,
+                    )
     finally:
         for m in bus.motors:                   # clear first: a motor in an error state ignores the disable frame
             bus.clear_error(m)

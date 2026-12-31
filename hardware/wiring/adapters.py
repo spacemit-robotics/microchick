@@ -4,7 +4,8 @@
 # This is a visual landmark, not a measured enclosure or mounting footprint.
 BUCK = (-36.5, -24.5, 5.0, 23.0, 62.8, 67.8)
 
-# Damiao adapter board 28 x 19 mm (measured with a ruler), ~8 thick. One short edge: SH1.0 8P + 3P to the motor; the other short
+# Damiao adapter board 28 x 19 mm (measured with a ruler), ~8 thick. One short edge: SH1.0 8P + 3P to the motor;
+# the other short
 # edge: right-angle XT30 + GH1.25 2P CAN; one long edge: GH1.25 3P debug + two solder pads H / L. Cables leave both
 # short edges, so the long axis lies along x. Both boards on a given
 # side face the same way. The layer determines position, not the motor ID.

@@ -30,4 +30,4 @@ if [ $bad -gt 0 ]; then
   echo "$bad of 8 checks failed" | tee "$OUT/failed"
   exit 1
 fi
-echo done > "$OUT/done"
+echo "done" > "$OUT/done"

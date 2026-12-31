@@ -1,4 +1,5 @@
-"""Reference trajectory from the training env (microchick.simulation.env.ChickEnv, one robot, no noise, fixed delays) for the
+"""Reference trajectory from the training env (microchick.simulation.env.ChickEnv, one robot, no noise, fixed
+delays) for the
 browser core parity test (web/tests/parity.mjs). python web/tests/make_ref.py <build> <out.json>"""
 import json
 import os

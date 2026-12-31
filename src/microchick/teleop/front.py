@@ -278,8 +278,16 @@ class Front:
                         self.note = "高速控制程序已退出，恢复常规 RL"
                     elif self.quick:
                         self.note = f"控制程序启动失败，自动重试。请检查 {self.run_log}"
-                if (not self.busy and not self.manual_restart and self.proc is None and not self.stopping
-                        and (self.t_exit is None or time.monotonic() - self.t_exit > (self.restart_s if self.quick < 5 else RESTART_SLOW_S))):
+                if (
+                    not self.busy
+                    and not self.manual_restart
+                    and self.proc is None
+                    and not self.stopping
+                    and (
+                        self.t_exit is None
+                        or time.monotonic() - self.t_exit > (self.restart_s if self.quick < 5 else RESTART_SLOW_S)
+                    )
+                ):
                     self.start()
                 now = (self.mode, self.busy, self.note, self.running())
             if now != last:

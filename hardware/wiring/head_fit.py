@@ -1,6 +1,7 @@
 """K1 raised by d + 100x50x10 speaker-mic on the USB / RJ45 tops vs the egg shell (inner surface) and the eye parts.
 Read-only. Port numbers from the official MUSE Pi Pro drawing (ports 3 mm past the PCB edge)."""
-import math, numpy as np
+import math
+import numpy as np
 from microchick import geometry as P
 from wlib import load_stl
 cx, cz = P.EGG_C[0], P.EGG_C[2]
@@ -15,7 +16,8 @@ def box_pts(b, n=9):
     return [(x, y, z) for x in xs for y in ys for z in zs]
 eyes = {}
 for nm in ("eye_holder_l", "eye_holder_r", "eye_lcd_l", "eye_lcd_r", "camera", "speaker_mic"):
-    v = load_stl(nm).reshape(-1, 3); eyes[nm] = (v.min(0), v.max(0))
+    v = load_stl(nm).reshape(-1, 3)
+    eyes[nm] = (v.min(0), v.max(0))
     print("%-13s bbox %s .. %s" % (nm, v.min(0).round(1), v.max(0).round(1)))
 PCB, YF = 76.6, 45.5
 for d in (0, 3, 7):

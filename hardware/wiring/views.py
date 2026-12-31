@@ -1,13 +1,16 @@
 """Side views (x-z) of four y layers: fixed parts black, leg parts swept over crouch..extended in colour."""
-import math, os
+import os
 import numpy as np
-import matplotlib; matplotlib.use("Agg")
+import matplotlib
+
+matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.collections import LineCollection
-from wlib import *
-
-OUT = os.path.join(ROOT, "hardware", "wiring", "out"); os.makedirs(OUT, exist_ok=True)
 from figure_font import setup_font
+from wlib import P, ROOT, apply, assembly_meshes, outline, poses, slice_y, xform
+
+OUT = os.path.join(ROOT, "hardware", "wiring", "out")
+os.makedirs(OUT, exist_ok=True)
 
 setup_font()
 meshes = {name: (link, triangles) for name, link, triangles in assembly_meshes()}
@@ -31,8 +34,14 @@ for ax, (title, y0) in zip(axs.flat, LAYERS):
     for key, c in (("K", "tab:orange"), ("C", "tab:green"), ("W", "tab:red")):
         tr = np.array([p[key] for p in poses(2.0)])
         ax.plot(tr[:, 0], tr[:, 1], "--", color=c, lw=1)
-    ax.plot(*P.LEG_U, "g^"); ax.plot(0, 0, "k+", ms=12)
-    ax.set_title(title); ax.set_aspect("equal"); ax.set_xlim(-142, 96); ax.set_ylim(-171, 170); ax.grid(alpha=0.3)
+    ax.plot(*P.LEG_U, "g^")
+    ax.plot(0, 0, "k+", ms=12)
+    ax.set_title(title)
+    ax.set_aspect("equal")
+    ax.set_xlim(-142, 96)
+    ax.set_ylim(-171, 170)
+    ax.grid(alpha=0.3)
 fig.suptitle("左腿活动范围    |    每 6 mm 取一个姿态，虚线表示关节与轮轴的运动轨迹\n橙色轮廓为前壳，蓝色轮廓为后壳")
-fig.tight_layout(); fig.savefig(os.path.join(OUT, "layers.png"), dpi=96)
+fig.tight_layout()
+fig.savefig(os.path.join(OUT, "layers.png"), dpi=96)
 print("ok", os.path.join(OUT, "layers.png"))

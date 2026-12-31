@@ -2,7 +2,9 @@
 Column test on surface samples: in each column parallel to d, the group's leading point sweeps everything
 behind it; any fixed-part sample there is a collision. Reports penetration depth (mm) per part pair.
 Run with the venv python + PYTHONPATH=build/pylib (rtree not needed here)."""
-import json, numpy as np, trimesh
+import json
+import numpy as np
+import trimesh
 from scipy.ndimage import maximum_filter
 from scipy.spatial import cKDTree
 LAT = 0.25        # flagged points farther than this sideways from any sweeping group sample are near misses
@@ -27,8 +29,10 @@ def pick(prefixes, exclude=()):
 
 
 def run(label, group, fixed, d):
-    d = np.asarray(d, float); d /= np.linalg.norm(d)
-    u = np.cross(d, [0, 0, 1.0] if abs(d[2]) < 0.9 else [1.0, 0, 0]); u /= np.linalg.norm(u)
+    d = np.asarray(d, float)
+    d /= np.linalg.norm(d)
+    u = np.cross(d, [0, 0, 1.0] if abs(d[2]) < 0.9 else [1.0, 0, 0])
+    u /= np.linalg.norm(u)
     v = np.cross(d, u)
     P = {n: pts(n) for n in group + fixed}
     allg = np.vstack([P[n] for n in group])
@@ -79,26 +83,68 @@ def run(label, group, fixed, d):
 
 
 out = []
-chassis = pick(["chassis_", "j3507", "imu_dm_l1", "usb_c_imu_plug", "speaker_mic", "battery_strap"])   # strap threaded first
-body_fixed = pick(["shell_lower", "power_button", "eye_holder", "eye_lcd", "camera", "beak", "magnet_hatch", "steel_disc_hatch", "tail_hatch"])
+chassis = pick(
+    ["chassis_", "j3507", "imu_dm_l1", "usb_c_imu_plug", "speaker_mic", "battery_strap"]
+)  # strap threaded first
+body_fixed = pick(
+    [
+        "shell_lower",
+        "power_button",
+        "eye_holder",
+        "eye_lcd",
+        "camera",
+        "beak",
+        "magnet_hatch",
+        "steel_disc_hatch",
+        "tail_hatch",
+    ]
+)
 out.append(run("chassis down into the body", chassis, body_fixed, (0, 0, -1)))
 # the strap is threaded but still open (slack, soft) when the pack goes in; it is closed over the pack afterwards
-out.append(run("battery down onto its floor", ["battery_6s850"], [n for n in chassis + body_fixed if n != "battery_strap"],
-               (0, 0, -1)))
+out.append(
+    run(
+        "battery down onto its floor",
+        ["battery_6s850"],
+        [n for n in chassis + body_fixed if n != "battery_strap"],
+        (0, 0, -1),
+    )
+)
 tray = pick(["head_tray", "magnet_post", "usb_can", "k1_muse_pi_pro"])
 out.append(run("head tray down onto the mast", pick(["head_tray", "magnet_post", "usb_can"]),
                chassis + body_fixed + ["battery_6s850", "buck_switch_xt30"], (0, 0, -1)))
-out.append(run("K1 down onto the tray", ["k1_muse_pi_pro"],
-               chassis + body_fixed + ["battery_6s850", "buck_switch_xt30"] + pick(["head_tray", "magnet_post", "usb_can"]), (0, 0, -1)))
+out.append(
+    run(
+        "K1 down onto the tray",
+        ["k1_muse_pi_pro"],
+        chassis + body_fixed + ["battery_6s850", "buck_switch_xt30"] + pick(["head_tray", "magnet_post", "usb_can"]),
+        (0, 0, -1),
+    )
+)
 inside = chassis + body_fixed + tray + ["battery_6s850", "buck_switch_xt30"]
 out.append(run("left pocket wall in along -y", pick(["pocket_l"]), inside, (0, -1, 0)))
 legs_fixed = inside + pick(["pocket_"])
 out.append(run("left thigh in along -y", ["thigh_l"], legs_fixed, (0, -1, 0)))
 out.append(run("left link in along -y", ["link_l"], legs_fixed + ["thigh_l"], (0, -1, 0)))
-out.append(run("left U shoulder + washer along -y", ["washer_u_l", "pin_u_l"], legs_fixed + ["thigh_l", "link_l"], (0, -1, 0)))
+out.append(
+    run("left U shoulder + washer along -y", ["washer_u_l", "pin_u_l"], legs_fixed + ["thigh_l", "link_l"], (0, -1, 0))
+)
 wheel = pick(["calf_l", "h3510_stator_l", "h3510_plug_l", "h3510_rotor_l", "hub_l", "tyre_l"])
-out.append(run("left calf + wheel module along -y", wheel, legs_fixed + ["thigh_l", "link_l", "pin_u_l", "washer_u_l"], (0, -1, 0)))
-out.append(run("left K / C shoulder screws along -y", ["pin_k_l", "pin_c_l"], legs_fixed + ["thigh_l", "link_l"] + wheel, (0, -1, 0)))
+out.append(
+    run(
+        "left calf + wheel module along -y",
+        wheel,
+        legs_fixed + ["thigh_l", "link_l", "pin_u_l", "washer_u_l"],
+        (0, -1, 0),
+    )
+)
+out.append(
+    run(
+        "left K / C shoulder screws along -y",
+        ["pin_k_l", "pin_c_l"],
+        legs_fixed + ["thigh_l", "link_l"] + wheel,
+        (0, -1, 0),
+    )
+)
 legs = pick(["thigh_", "link_", "pin_", "washer_", "calf_", "h3510_", "hub_", "tyre_"])
 out.append(run("left wing in along -y", ["wing_l"], legs_fixed + legs, (0, -1, 0)))
 cap = pick(["shell_upper", "magnet_head", "tuft"])

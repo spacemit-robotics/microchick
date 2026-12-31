@@ -74,7 +74,8 @@ def lqr_test():
 def summary(name, kicks, fell):
     fwd = [k for k, f in zip(kicks, fell) if k > 0 and not f]
     bwd = [-k for k, f in zip(kicks, fell) if k < 0 and not f]
-    first_fail = lambda sgn: min([abs(k) for k, f in zip(kicks, fell) if f and k * sgn > 0], default=None)
+    def first_fail(sgn):
+        return min([abs(k) for k, f in zip(kicks, fell) if f and k * sgn > 0], default=None)
     print("%-6s survives up to: + %s (first fall %s), - %s (first fall %s)" % (
         name, max(fwd, default=0), first_fail(1), max(bwd, default=0), first_fail(-1)))
     print("       " + " ".join("%+.1f:%s" % (k, "X" if f else ".") for k, f in zip(kicks, fell)))

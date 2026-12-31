@@ -1,4 +1,5 @@
-"""src/microchick/control/run.py on the simulator with the web pad as the gamepad: the hub's datagrams (what the server sends for a
+"""src/microchick/control/run.py on the simulator with the web pad as the gamepad: the hub's datagrams (what the
+server sends for a
 page) drive START / START / forward; then the page goes silent: the command returns to zero after STALE_S and the
 controller trips "gamepad lost" after LOST_S (damp, motors off). The status / event lines for the page are checked on
 the status port."""
@@ -75,7 +76,8 @@ ctl, base = run_simulated(["--calib", os.path.join(tmp, "calib.json"), "--log-di
 sim.advance_to(sim.clock() + 0.01)
 meta = json.load(open(base + ".json"))
 L = np.fromfile(base + ".f32", np.float32).reshape(-1, len(meta["columns"]))
-col = lambda n: L[:, meta["columns"].index(n)]
+def col(n):
+    return L[:, meta["columns"].index(n)]
 t, st, vx = col("t"), col("state"), col("vx")
 status, lines = [], []
 while True:
@@ -89,19 +91,36 @@ t_run_end = t[run_rows].max() if run_rows.any() else 0.0
 after = run_rows & (t > T_SILENT + W.STALE_S + C.VX_LIM / C.VX_ACC + 0.1)
 fails = []
 for ok, what in (
-        (run_rows.sum() > 800 and abs(vx[run_rows].max() - C.VX_LIM) < 1e-6,
-         "web START / START / stick: RUN rows %d, max vx cmd %.2f" % (run_rows.sum(), vx[run_rows].max() if run_rows.any() else -1)),
-        (after.any() and np.abs(vx[after]).max() < 1e-6, "page silent: command back to zero within %.1f s (%d rows after)"
-         % (W.STALE_S + C.VX_LIM / C.VX_ACC + 0.1, after.sum())),
-        (len(ctl.trips) >= 1 and ctl.trips[0][1] == "gamepad lost", "first trip = gamepad lost: %s" % ctl.trips),
-        (abs(t_run_end - (T_SILENT + W.LOST_S)) < 0.15, "RUN ended %.2f s after the last packet (LOST_S %.1f)" % (t_run_end - T_SILENT, W.LOST_S)),
-        (not any(m.enabled for m in sim.bus.motors.values()) and ctl.state == control.IDLE, "motors off, IDLE at the end"),
-        (len(status) > 50 and {m["state"] for m in status} >= {"IDLE", "HOLD", "RUN"} and status[-1]["lost"] is True
-         and all(m["tilt"] is not None and m["tilt"] < 30 for m in status if m["state"] == "RUN"),
-         "page status: %d packets, states %s, tilt in RUN below 30 deg"
-         % (len(status), sorted({m["state"] for m in status}))),
-        (any("-> RUN" in m["line"] for m in lines) and any("gamepad lost" in m["line"] for m in lines)
-         and not any("cmd " in m["line"] and "late>" in m["line"] for m in lines), "page gets the event lines (%d), not the 2 s status line" % len(lines)),
+    (
+        run_rows.sum() > 800 and abs(vx[run_rows].max() - C.VX_LIM) < 1e-6,
+        "web START / START / stick: RUN rows %d, max vx cmd %.2f"
+        % (run_rows.sum(), vx[run_rows].max() if run_rows.any() else -1),
+    ),
+    (
+        after.any() and np.abs(vx[after]).max() < 1e-6,
+        "page silent: command back to zero within %.1f s (%d rows after)"
+        % (W.STALE_S + C.VX_LIM / C.VX_ACC + 0.1, after.sum()),
+    ),
+    (len(ctl.trips) >= 1 and ctl.trips[0][1] == "gamepad lost", "first trip = gamepad lost: %s" % ctl.trips),
+    (
+        abs(t_run_end - (T_SILENT + W.LOST_S)) < 0.15,
+        "RUN ended %.2f s after the last packet (LOST_S %.1f)" % (t_run_end - T_SILENT, W.LOST_S),
+    ),
+    (not any(m.enabled for m in sim.bus.motors.values()) and ctl.state == control.IDLE, "motors off, IDLE at the end"),
+    (
+        len(status) > 50
+        and {m["state"] for m in status} >= {"IDLE", "HOLD", "RUN"}
+        and status[-1]["lost"] is True
+        and all(m["tilt"] is not None and m["tilt"] < 30 for m in status if m["state"] == "RUN"),
+        "page status: %d packets, states %s, tilt in RUN below 30 deg"
+        % (len(status), sorted({m["state"] for m in status})),
+    ),
+    (
+        any("-> RUN" in m["line"] for m in lines)
+        and any("gamepad lost" in m["line"] for m in lines)
+        and not any("cmd " in m["line"] and "late>" in m["line"] for m in lines),
+        "page gets the event lines (%d), not the 2 s status line" % len(lines),
+    ),
 ):
     print("  %-4s %s" % ("ok" if ok else "FAIL", what))
     if not ok:

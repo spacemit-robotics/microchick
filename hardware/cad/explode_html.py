@@ -1,40 +1,93 @@
 """Exploded-view HTML (self-contained, three.js r169 inlined): build/chick_explode.html
 Run with the venv python after cad_build (needs build/stl + build/manifest.json)."""
-import base64, json, math, os
-import numpy as np, trimesh
+import base64
+import json
+import math
+import os
+import numpy as np
+import trimesh
 from trimesh.graph import smooth_shade
 ROOT = os.environ.get("CHICK_ROOT", os.getcwd())
-B = lambda p: os.path.join(ROOT, p)
+def B(p):
+    return os.path.join(ROOT, p)
 man = json.load(open(B("build/manifest.json")))
 
 ZH = [  # prefix, Chinese name, group
-    ("shell_upper", "头盖", "shell"), ("shell_lower", "身体", "shell"), ("wing", "翅膀", "shell"),
-    ("tuft", "呆毛", "shell"), ("beak", "嘴", "shell"), ("tail_hatch", "尾门（带尾巴）", "shell"),
-    ("magnet", "磁铁 6x3", "shell"), ("steel_disc", "铁片 D6x0.5（粘在尾门内侧）", "shell"), ("eye_holder", "眼睛支架", "shell"), ("eye_lcd", "眼睛圆屏（占位）", "elec"),
-    ("camera", "摄像头（占位）", "elec"), ("power_button", "电源按钮 D8", "elec"),
-    ("head_tray", "K1 托板", "head"), ("k1_muse_pi_pro", "K1 主板 MUSE Pi Pro（占位）", "head"),
-    ("chassis", "底盘半边", "chassis"), ("pocket", "侧挡板", "chassis"),
-    ("j3507_plug", "J3507 插头（占位）", "motor"), ("j3507", "髋电机 DM-J3507", "motor"),
-    ("h3510_plug", "H3510 插头（占位）", "motor"), ("h3510_stator", "轮电机 H3510 固定部分", "motor"),
+    ("shell_upper", "头盖", "shell"),
+    ("shell_lower", "身体", "shell"),
+    ("wing", "翅膀", "shell"),
+    ("tuft", "呆毛", "shell"),
+    ("beak", "嘴", "shell"),
+    ("tail_hatch", "尾门（带尾巴）", "shell"),
+    ("magnet", "磁铁 6x3", "shell"),
+    ("steel_disc", "铁片 D6x0.5（粘在尾门内侧）", "shell"),
+    ("eye_holder", "眼睛支架", "shell"),
+    ("eye_lcd", "眼睛圆屏（占位）", "elec"),
+    ("camera", "摄像头（占位）", "elec"),
+    ("power_button", "电源按钮 D8", "elec"),
+    ("head_tray", "K1 托板", "head"),
+    ("k1_muse_pi_pro", "K1 主板 MUSE Pi Pro（占位）", "head"),
+    ("chassis", "底盘半边", "chassis"),
+    ("pocket", "侧挡板", "chassis"),
+    ("j3507_plug", "J3507 插头（占位）", "motor"),
+    ("j3507", "髋电机 DM-J3507", "motor"),
+    ("h3510_plug", "H3510 插头（占位）", "motor"),
+    ("h3510_stator", "轮电机 H3510 固定部分", "motor"),
     ("h3510_rotor", "轮电机 H3510 转子", "motor"),
-    ("battery", "电池 6S 850", "elec"), ("battery_strap", "电池魔术贴绑带 15 mm", "elec"), ("imu_dm_l1", "IMU 达妙 DM-IMU-L1", "elec"), ("usb_c_imu_plug", "IMU 的 USB-C 插头（占位）", "elec"), ("usb_can", "达妙 USB2CAN（贴在托板下面）", "elec"),
-    ("buck_switch", "降压 + MOS 开关块（占位）", "elec"), ("speaker", "喇叭 + 麦克风", "elec"),
-    ("thigh", "大腿", "leg"), ("link", "连杆", "leg"), ("calf", "小腿", "leg"),
-    ("pin_u", "U 轴台阶螺丝 D4x8", "screw"), ("pin_k", "K 轴台阶螺丝 D4x8", "screw"),
-    ("pin_c", "C 轴台阶螺丝 D4x8", "screw"), ("washer_u", "M4 尼龙垫片 1.5", "screw"),
-    ("hub", "轮毂", "leg"), ("tyre", "轮胎 TPU", "leg"),
+    ("battery", "电池 6S 850", "elec"),
+    ("battery_strap", "电池魔术贴绑带 15 mm", "elec"),
+    ("imu_dm_l1", "IMU 达妙 DM-IMU-L1", "elec"),
+    ("usb_c_imu_plug", "IMU 的 USB-C 插头（占位）", "elec"),
+    ("usb_can", "达妙 USB2CAN（贴在托板下面）", "elec"),
+    ("buck_switch", "降压 + MOS 开关块（占位）", "elec"),
+    ("speaker", "喇叭 + 麦克风", "elec"),
+    ("thigh", "大腿", "leg"),
+    ("link", "连杆", "leg"),
+    ("calf", "小腿", "leg"),
+    ("pin_u", "U 轴台阶螺丝 D4x8", "screw"),
+    ("pin_k", "K 轴台阶螺丝 D4x8", "screw"),
+    ("pin_c", "C 轴台阶螺丝 D4x8", "screw"),
+    ("washer_u", "M4 尼龙垫片 1.5", "screw"),
+    ("hub", "轮毂", "leg"),
+    ("tyre", "轮胎 TPU", "leg"),
 ]
 OFF = [  # prefix -> explode offset for the left / centre part (right parts: y mirrored)
-    ("shell_upper", (0, 0, 175)), ("magnet_head", (0, 0, 175)), ("tuft", (0, 0, 175)),
-    ("k1_muse_pi_pro", (0, 0, 130)), ("head_tray", (0, 0, 90)), ("magnet_post", (0, 0, 90)),
-    ("shell_lower", (0, 0, -200)), ("power_button", (0, 0, -225)), ("eye_holder", (0, 0, -200)),
-    ("eye_lcd", (0, 0, -200)), ("beak", (25, 0, -200)), ("camera", (10, 0, -200)),
-    ("tail_hatch", (-45, 0, -200)), ("steel_disc_hatch", (-45, 0, -200)), ("magnet_hatch", (0, 0, -200)),
-    ("chassis", (0, 15, 0)), ("j3507", (0, 45, 0)), ("speaker", (0, 15, -30)),
-    ("imu_dm_l1", (0, 0, -45)), ("usb_c_imu_plug", (30, 0, -45)), ("usb_can", (0, 0, 90)), ("battery", (0, 0, 50)), ("battery_strap", (0, 0, 50)), ("buck_switch", (45, 0, 0)),
-    ("pocket", (0, 60, 0)), ("thigh", (0, 65, 0)), ("link", (0, 80, 0)), ("pin_u", (0, 95, 0)),
-    ("washer_u", (0, 93, 0)), ("calf", (0, 100, 0)), ("h3510", (0, 100, 0)), ("pin_k", (0, 115, 0)),
-    ("pin_c", (0, 115, 0)), ("hub", (0, 120, 0)), ("tyre", (0, 140, 0)), ("wing", (0, 180, 30)),
+    ("shell_upper", (0, 0, 175)),
+    ("magnet_head", (0, 0, 175)),
+    ("tuft", (0, 0, 175)),
+    ("k1_muse_pi_pro", (0, 0, 130)),
+    ("head_tray", (0, 0, 90)),
+    ("magnet_post", (0, 0, 90)),
+    ("shell_lower", (0, 0, -200)),
+    ("power_button", (0, 0, -225)),
+    ("eye_holder", (0, 0, -200)),
+    ("eye_lcd", (0, 0, -200)),
+    ("beak", (25, 0, -200)),
+    ("camera", (10, 0, -200)),
+    ("tail_hatch", (-45, 0, -200)),
+    ("steel_disc_hatch", (-45, 0, -200)),
+    ("magnet_hatch", (0, 0, -200)),
+    ("chassis", (0, 15, 0)),
+    ("j3507", (0, 45, 0)),
+    ("speaker", (0, 15, -30)),
+    ("imu_dm_l1", (0, 0, -45)),
+    ("usb_c_imu_plug", (30, 0, -45)),
+    ("usb_can", (0, 0, 90)),
+    ("battery", (0, 0, 50)),
+    ("battery_strap", (0, 0, 50)),
+    ("buck_switch", (45, 0, 0)),
+    ("pocket", (0, 60, 0)),
+    ("thigh", (0, 65, 0)),
+    ("link", (0, 80, 0)),
+    ("pin_u", (0, 95, 0)),
+    ("washer_u", (0, 93, 0)),
+    ("calf", (0, 100, 0)),
+    ("h3510", (0, 100, 0)),
+    ("pin_k", (0, 115, 0)),
+    ("pin_c", (0, 115, 0)),
+    ("hub", (0, 120, 0)),
+    ("tyre", (0, 140, 0)),
+    ("wing", (0, 180, 30)),
 ]
 GROUPS = [("shell", "外壳（头盖 / 身体 / 翅膀）"), ("head", "K1 和托板"), ("chassis", "底盘 / 侧挡板"),
           ("motor", "电机"), ("elec", "电子件 / 电池"), ("leg", "腿 / 轮子"), ("screw", "螺丝 / 螺母 / 台阶螺丝")]
@@ -110,6 +163,10 @@ V3 = B("hardware/cad/vendor/three-r169")
 three = base64.b64encode(open(os.path.join(V3, "three.module.js"), "rb").read()).decode()
 orbit = base64.b64encode(open(os.path.join(V3, "OrbitControls.js"), "rb").read()).decode()
 html = open(B("hardware/cad/explode_template.html")).read()
-html = html.replace("__THREE__", three).replace("__ORBIT__", orbit).replace("__DATA__", json.dumps(data, ensure_ascii=False, separators=(",", ":")))
+html = (
+    html.replace("__THREE__", three)
+    .replace("__ORBIT__", orbit)
+    .replace("__DATA__", json.dumps(data, ensure_ascii=False, separators=(",", ":")))
+)
 open(B("build/chick_explode.html"), "w").write(html)
 print("parts %d, screws %d, nuts %d, html %.1f MB" % (len(parts), len(fasts), len(nuts), len(html) / 1e6))

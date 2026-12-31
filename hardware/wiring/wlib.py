@@ -1,9 +1,11 @@
 """Read-only helpers for the wiring study: STL loading, leg placement per pose, slicing."""
-import json, math, os
+import json
+import math
+import os
 import xml.etree.ElementTree as ET
 import numpy as np
-ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from microchick import geometry as P
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 S0 = P.STAND
 MAN = json.load(open(os.path.join(ROOT, "hardware", "reference", "manifest.json")))
@@ -13,7 +15,11 @@ LINK = {p["name"]: p["link"] for p in MAN["parts"]}
 def load_stl(name):
     raw = open(os.path.join(ROOT, "resources", "meshes", name + ".stl"), "rb").read()
     if raw[:5] == b"solid" and b"facet" in raw[:300]:
-        v = [list(map(float, l.split()[1:4])) for l in raw.decode().splitlines() if l.strip().startswith("vertex")]
+        v = [
+            list(map(float, line.split()[1:4]))
+            for line in raw.decode().splitlines()
+            if line.strip().startswith("vertex")
+        ]
         return np.array(v).reshape(-1, 3, 3)
     n = np.frombuffer(raw[80:84], "<u4")[0]
     rec = np.frombuffer(raw[84:84 + 50 * n], dtype=np.dtype([("n", "<f4", 3), ("v", "<f4", (3, 3)), ("a", "<u2")]))
@@ -67,7 +73,9 @@ def xform(link, pose):
         return rot(S0["U"], q["shoulder"])
     if link.startswith("calf") or link.startswith("wheel"):
         m = rot(S0["K"], q["calf_abs"])
-        t = np.eye(4); t[0, 3] = pose["K"][0] - S0["K"][0]; t[2, 3] = pose["K"][1] - S0["K"][1]
+        t = np.eye(4)
+        t[0, 3] = pose["K"][0] - S0["K"][0]
+        t[2, 3] = pose["K"][1] - S0["K"][1]
         return t @ m
     return np.eye(4)
 

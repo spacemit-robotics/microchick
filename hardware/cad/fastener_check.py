@@ -7,12 +7,17 @@
   - magnets: pocket wall round the side and behind one face, the other face open in the pocket's own part
     (the way in), and the air gap of each head / post pair
 Run: freecadcmd -c "exec(open('hardware/cad/fastener_check.py').read())" """
-import json, math, os, sys
+import json
+import math
+import os
+import sys
 import FreeCAD as App
 import Part
-ROOT = os.environ.get("CHICK_ROOT", os.getcwd())
-sys.path.insert(0, os.path.join(ROOT, "hardware", "cad"))
+# FreeCAD executes this file without adding the CAD directory to sys.path.
+sys.path.insert(0, os.path.join(os.environ.get("CHICK_ROOT", os.getcwd()), "hardware", "cad"))
 import assembly_order as AO
+
+ROOT = os.environ.get("CHICK_ROOT", os.getcwd())
 V = App.Vector
 man = json.load(open(os.path.join(ROOT, "build/manifest.json")))
 kind = {p["name"]: p["kind"] for p in man["parts"]}
@@ -93,11 +98,29 @@ for f in man["fasteners"]:
             free, blocker = 5.0 * k, ",".join(hit)
             break
     seat = round(seat_share(f), 2) if f["kind"] in SEAT_MIN else None
-    ok = not hits and not holes and free >= 40.0 and (seat is None or seat >= SEAT_MIN[f["kind"]]) and (f["engage"] is None or f["engage"] >= 0.8 * f["d"] - 1e-6) \
+    ok = (
+        not hits
+        and not holes
+        and free >= 40.0
+        and (seat is None or seat >= SEAT_MIN[f["kind"]])
+        and (f["engage"] is None or f["engage"] >= 0.8 * f["d"] - 1e-6)
         and (f["depth_left"] is None or f["depth_left"] >= 0.3)
-    row = dict(name=f["name"], qty=f["qty"], at=[round(v, 1) for v in f["top"]], step=f["step"], engage=f["engage"],
-               depth_left=f["depth_left"], seat=seat, tool_free_mm=free, blocker=blocker, hits=hits, missing_holes=holes,
-               note=f["note"], ok=ok)
+    )
+    row = dict(
+        name=f["name"],
+        qty=f["qty"],
+        at=[round(v, 1) for v in f["top"]],
+        step=f["step"],
+        engage=f["engage"],
+        depth_left=f["depth_left"],
+        seat=seat,
+        tool_free_mm=free,
+        blocker=blocker,
+        hits=hits,
+        missing_holes=holes,
+        note=f["note"],
+        ok=ok,
+    )
     rows.append(row)
     if not ok:
         bad.append(row)
@@ -129,13 +152,30 @@ for n in mags:
         oc = o.BoundBox.Center
         gap = round(sh.BoundBox.ZMin - o.BoundBox.ZMax, 2)
         r["gap"], r["offset"] = gap, round(math.hypot(oc.x - sh.BoundBox.Center.x, oc.y - sh.BoundBox.Center.y), 2)
-    r["ok"] = r["side"] >= 0.9 and max(ends) >= 0.9 and min(ends) <= 0.1 and (gap is None or (0.2 <= gap <= 1.0 and r["offset"] < 0.1))
+    r["ok"] = (
+        r["side"] >= 0.9
+        and max(ends) >= 0.9
+        and min(ends) <= 0.1
+        and (gap is None or (0.2 <= gap <= 1.0 and r["offset"] < 0.1))
+    )
     mrows.append(r)
-    print("%-4s %-16s in %-12s side %.2f  ends %s (one walled, one open)  %s" % ("OK" if r["ok"] else "BAD", n, host, r["side"], r["ends"],
-          "gap %.2f offset %.2f" % (gap, r["offset"]) if gap is not None else ""), flush=True)
+    print(
+        "%-4s %-16s in %-12s side %.2f  ends %s (one walled, one open)  %s"
+        % (
+            "OK" if r["ok"] else "BAD",
+            n,
+            host,
+            r["side"],
+            r["ends"],
+            "gap %.2f offset %.2f" % (gap, r["offset"]) if gap is not None else "",
+        ),
+        flush=True,
+    )
 mbad = [r for r in mrows if not r["ok"]]
 if not mags:
     mbad.append(dict(name="no magnets found"))
 json.dump(dict(rows=rows, bad=len(bad), magnets=mrows, magnets_bad=len(mbad)),
           open(os.path.join(ROOT, "build/fastener_check.json"), "w"), indent=1)
-print("FASTENER CHECK: %d entries, %d bad; magnets %d, %d bad" % (len(rows), len(bad), len(mrows), len(mbad)), flush=True)
+print(
+    "FASTENER CHECK: %d entries, %d bad; magnets %d, %d bad" % (len(rows), len(bad), len(mrows), len(mbad)), flush=True
+)

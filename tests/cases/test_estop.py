@@ -42,8 +42,11 @@ def main():
     lock = C.ESTOP_LOCK_S
     print("== e-stop in IDLE, START %.1f s later, START again %.1f s after the e-stop" % (0.4, lock + 0.2))
     at, said = run([(0.3, "estop"), (0.7, "start"), (0.3 + lock + 0.2, "start")], 0.3 + lock + 0.8)
-    check(at(0.3 + lock + 0.1) == (control.IDLE, 0) and any("START ignored: e-stop" in x for x in said),
-          "START 0.4 s after the e-stop: still IDLE, motors off, and it says why (%s)" % [x[-60:] for x in said if "START" in x][:1])
+    check(
+        at(0.3 + lock + 0.1) == (control.IDLE, 0) and any("START ignored: e-stop" in x for x in said),
+        "START 0.4 s after the e-stop: still IDLE, motors off, and it says why (%s)"
+        % [x[-60:] for x in said if "START" in x][:1],
+    )
     check(at(0.3 + lock + 0.7) == (control.HOLD, 4), "START %.1f s after it: HOLD, 4 motors on" % (lock + 0.2))
     print("== HOLD, e-stop, START 0.7 s later (the damping is over by then)")
     at, said = run([(0.3, "start"), (1.0, "estop"), (1.7, "start"), (1.0 + lock + 0.3, "start")], 1.0 + lock + 0.9)
@@ -54,7 +57,9 @@ def main():
     if FAILS:
         print("ESTOP FAILED: %d" % len(FAILS))
         sys.exit(1)
-    print("ESTOP OK: START within %.1f s of an e-stop is ignored (IDLE and after HOLD), later it starts as usual" % lock)
+    print(
+        "ESTOP OK: START within %.1f s of an e-stop is ignored (IDLE and after HOLD), later it starts as usual" % lock
+    )
 
 
 if __name__ == "__main__":

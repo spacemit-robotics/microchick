@@ -1,5 +1,7 @@
 """Stills + video of the chick (offscreen MuJoCo)."""
-import math, os, subprocess
+import math
+import os
+import subprocess
 import mujoco
 import params as P
 import sim
@@ -66,5 +68,6 @@ p = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-
                       f"{OUT}/sim_balance_push_jump.mp4"], stdin=subprocess.PIPE)
 for f in frames:
     p.stdin.write(f.tobytes())
-p.stdin.close(); p.wait()
+p.stdin.close()
+p.wait()
 print("video done")

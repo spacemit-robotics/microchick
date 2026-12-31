@@ -14,7 +14,8 @@ What it cannot do, and so refuses / stops on :
         speed estimate drifts while it does. Any wheel above w_trip -> fault, the caller damps the motors.
     a start far from the balance pitch or with the weight in the hand: start_problems() - RUN is taken only within
         start_pitch_max of pitch0 and with the hips carrying the robot (hold() filters their reported torque in HOLD).
-Gains come from tools/analysis/lqr_design.py (PC, needs MuJoCo + SciPy) as config/lqr/<build>.json; this file is plain Python
+Gains come from tools/analysis/lqr_design.py (PC, needs MuJoCo + SciPy) as config/lqr/<build>.json; this file is
+plain Python
 and runs every I/O tick (200 Hz) on the K1."""
 import json
 import math
@@ -31,20 +32,27 @@ def _clip(x, lim):
 def sweep_plan(text, t0=5.0, f0=2.0, f1=40.0, gap=2.0):
     """"0.008:20,0.02:20" -> excitation plan: sine sweeps f0..f1 Hz of amp (N m) over secs, the first t0 s after RUN."""
     sw = [(float(a), float(b)) for a, b in (x.split(":") for x in text.split(","))]
-    assert sw and all(0.0 < a <= 0.05 and 5.0 <= b <= 120.0 for a, b in sw), "sweeps: amplitude <= 0.05 N m, 5..120 s each"
+    assert sw and all(0.0 < a <= 0.05 and 5.0 <= b <= 120.0 for a, b in sw), (
+        "sweeps: amplitude <= 0.05 N m, 5..120 s each"
+    )
     return dict(t0=t0, f0=f0, f1=f1, gap=gap, sweeps=sw)
 
 
 def excitation(t, e):
     """torque (N m) added to both wheels t s after RUN began: logarithmic sine sweeps, each faded in / out over 0.5 s.
-    For tools/analysis/sweep_fit.py: the robot's own response to wheel torque, measured while the LQR keeps it standing."""
+    For tools/analysis/sweep_fit.py: the robot's own response to wheel torque, measured while the LQR keeps it
+    standing."""
     t -= e["t0"]
     for amp, secs in e["sweeps"]:
         if t < 0.0:
             return 0.0
         if t < secs:
             k = math.log(e["f1"] / e["f0"]) / secs
-            return amp * min(1.0, t / 0.5, (secs - t) / 0.5) * math.sin(2.0 * math.pi * e["f0"] * (math.exp(k * t) - 1.0) / k)
+            return (
+                amp
+                * min(1.0, t / 0.5, (secs - t) / 0.5)
+                * math.sin(2.0 * math.pi * e["f0"] * (math.exp(k * t) - 1.0) / k)
+            )
         t -= secs + e["gap"]
     return 0.0
 
@@ -53,7 +61,9 @@ def hip_sweep_plan(text, t0=5.0, f0=0.5, f1=20.0, gap=3.0, knee=8.0):
     """"10:40,20:40" -> sweeps of both hip targets together: amp (mrad) up to knee Hz, above it amp * (knee / f)^2 - the
     body's up-down acceleration the target asks for stays what it is at the knee (20 mrad, 8 Hz: about 0.4 g)."""
     sw = [(float(a) * 1e-3, float(b)) for a, b in (x.split(":") for x in text.split(","))]
-    assert sw and all(0.0 < a <= 0.03 and 10.0 <= b <= 120.0 for a, b in sw), "hip sweeps: amplitude <= 30 mrad, 10..120 s each"
+    assert sw and all(0.0 < a <= 0.03 and 10.0 <= b <= 120.0 for a, b in sw), (
+        "hip sweeps: amplitude <= 30 mrad, 10..120 s each"
+    )
     return dict(t0=t0, f0=f0, f1=f1, gap=gap, knee=knee, sweeps=sw)
 
 
@@ -65,7 +75,9 @@ def hip_excitation(t, e):
             return 0.0
         if t < secs:
             k = math.log(e["f1"] / e["f0"]) / secs
-            kf = e["knee"] / (e["f0"] * math.exp(k * t))          # kf * kf, not kf ** 2: the C++ program's value to the last bit
+            kf = e["knee"] / (
+                e["f0"] * math.exp(k * t)
+            )  # kf * kf, not kf ** 2: the C++ program's value to the last bit
             return (amp * min(1.0, kf * kf) * min(1.0, t / 1.0, (secs - t) / 1.0)
                     * math.sin(2.0 * math.pi * e["f0"] * (math.exp(k * t) - 1.0) / k))
         t -= secs + e["gap"]
@@ -111,16 +123,26 @@ class Lqr:
         deg = math.degrees
         off = math.atan2(grav[0], -grav[2]) - g["pitch0"]
         if abs(off) > g["start_pitch_max"]:
-            out.append("pitch %.1f deg, balance is %.1f: tip it %s to within %.0f deg of that" % (
-                deg(off + g["pitch0"]), deg(g["pitch0"]), "nose up" if off > 0 else "nose down", deg(g["start_pitch_max"])))
+            out.append(
+                "pitch %.1f deg, balance is %.1f: tip it %s to within %.0f deg of that"
+                % (
+                    deg(off + g["pitch0"]),
+                    deg(g["pitch0"]),
+                    "nose up" if off > 0 else "nose down",
+                    deg(g["start_pitch_max"]),
+                )
+            )
         if self.hip_load is None or self.hip_load < g["load_tau_min"]:
-            out.append("wheels do not carry the weight (hips hold %.2f N m, need %.2f, standing free ~%.2f): "
-                       "set it down, hands only steady it" % (self.hip_load or 0.0, g["load_tau_min"], g["load_tau_free"]))
+            out.append(
+                "wheels do not carry the weight (hips hold %.2f N m, need %.2f, standing free ~%.2f): "
+                "set it down, hands only steady it" % (self.hip_load or 0.0, g["load_tau_min"], g["load_tau_free"])
+            )
         return out
 
     # ------------------------------------------------------------ RUN
     def step(self, grav, w, dwhl, cmd, dt):
-        """grav: gravity direction in the body frame, w: body rates (rad/s), dwhl: wheel speeds l / r (rad/s, forward +),
+        """grav: gravity direction in the body frame, w: body rates (rad/s), dwhl: wheel speeds l / r (rad/s,
+        forward +),
         cmd: [vx, wz, ...]. -> [tau_l, tau_r]; self.fault is set when the caller must stop."""
         g, K = self.g, self.K
         wmax = max(abs(dwhl[0]), abs(dwhl[1]))
@@ -148,7 +170,9 @@ class Lqr:
         if tf:  # Use low-frequency torque to avoid adding high-frequency gain around zero speed.
             self.uf += (u - self.uf) * dt / (1.0 / (2.0 * math.pi * g.get("fric_hz", 2.0)) + dt)
             c = tf * _clip(self.uf / g.get("fric_eps", 0.004), 1.0)
-            fw = g.get("fric_w")        # (w0, w1): while a wheel turns, tau_fric * sign(its speed) instead - src/microchick/policy/spec.py
+            fw = g.get(
+                "fric_w"
+            )  # (w0, w1): while a wheel turns, tau_fric * sign(its speed) instead - src/microchick/policy/spec.py
             if fw:                      # fric_turn: the compensation above doubles the loop's peak when the wheels turn
                 from microchick.policy import spec
                 self.fm, cc = spec.fric_turn_1(self.fm, c, dwhl, dt, tf, fw[0], fw[1])

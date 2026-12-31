@@ -4,12 +4,30 @@ ORDER = [
     ("chassis halves", ["chassis_l", "j3507_l", "j3507_plug_l", "chassis_r", "j3507_r", "j3507_plug_r"]),
     ("join halves", []),
     ("chassis fit-out", ["imu_dm_l1", "usb_c_imu_plug"]),
-    ("speaker", ["speaker_mic"]),                         # under the IMU screw heads: after the IMU
-    ("body", ["shell_lower", "power_button", "eye_holder", "eye_lcd", "camera", "beak", "battery_6s850", "battery_strap",
-              "buck_switch_xt30", "magnet_hatch", "steel_disc_hatch", "tail_hatch"]),
-    ("head tray", ["usb_can", "head_tray", "magnet_post"]),    # USB-CAN taped under the tray first
+    ("speaker", ["speaker_mic"]),  # under the IMU screw heads: after the IMU
+    (
+        "body",
+        [
+            "shell_lower",
+            "power_button",
+            "eye_holder",
+            "eye_lcd",
+            "camera",
+            "beak",
+            "battery_6s850",
+            "battery_strap",
+            "buck_switch_xt30",
+            "magnet_hatch",
+            "steel_disc_hatch",
+            "tail_hatch",
+        ],
+    ),
+    ("head tray", ["usb_can", "head_tray", "magnet_post"]),  # USB-CAN taped under the tray first
     ("K1", ["k1_muse_pi_pro"]),
-    ("legs", ["pocket_", "thigh_", "link_", "pin_u_", "washer_u_", "calf_", "h3510_", "hub_", "tyre_", "pin_k_", "pin_c_"]),
+    (
+        "legs",
+        ["pocket_", "thigh_", "link_", "pin_u_", "washer_u_", "calf_", "h3510_", "hub_", "tyre_", "pin_k_", "pin_c_"],
+    ),
     ("wings", ["wing_"]),
     ("cap", ["shell_upper", "magnet_head", "tuft"]),
 ]

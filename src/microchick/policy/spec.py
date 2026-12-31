@@ -1,6 +1,9 @@
-"""Policy interface shared by the training env (src/microchick/simulation/env.py) and the robot runtime (microchick.control): constants, the
+"""Policy interface shared by the training env (src/microchick/simulation/env.py) and the robot runtime
+(microchick.control): constants, the
 observation scaling and the action -> motor command mapping. numpy + microchick.geometry only (no MuJoCo), so it runs on
-the K1. tests/cases/test_spec.py checks that microchick.simulation.env.ChickEnv observations and actions use exactly this."""
+the K1. tests/cases/test_spec.py checks that microchick.simulation.env.ChickEnv observations and actions use
+exactly this."""
+
 import math
 
 import numpy as np
@@ -32,7 +35,9 @@ def build_obs(g_b, w_b, hip, dhip, dwhl, cmd, act, pos=None):
     """g_b: gravity direction in the body frame (3), w_b: body rates rad/s (3), hip angles / rates (2), wheel rates (2),
     cmd = (vx m/s, wz rad/s, h m), act = last action (4), pos = position error from pos_step (2; policies with
     OBS_DIM + POS_DIM inputs only). Arrays may carry a leading batch axis."""
-    g_b, w_b, hip, dhip, dwhl, cmd, act = (np.asarray(x, dtype=np.float64) for x in (g_b, w_b, hip, dhip, dwhl, cmd, act))
+    g_b, w_b, hip, dhip, dwhl, cmd, act = (
+        np.asarray(x, dtype=np.float64) for x in (g_b, w_b, hip, dhip, dwhl, cmd, act)
+    )
     c = np.stack([cmd[..., 0] / VX_MAX, cmd[..., 1] / WZ_MAX, (cmd[..., 2] - H_STAND) * 20.0], -1)
     parts = [g_b, w_b * 0.25, (hip - HIP_STAND) / HIP_SCALE, dhip * 0.1, dwhl * 0.05, c, act]
     if pos is not None:
@@ -53,7 +58,11 @@ def pos_step(ref, odo, vx, wz, dt):
     """One policy step of the position reference: it moves by the command, and stays within POS_X_MAX / POS_YAW_MAX
     of the odometry. -> (new reference, error = reference - odometry); all (..., 2)."""
     lim = np.array([POS_X_MAX, POS_YAW_MAX])
-    e = np.clip(np.asarray(ref) + np.stack([np.asarray(vx, dtype=np.float64), np.asarray(wz, dtype=np.float64)], -1) * dt - odo, -lim, lim)
+    e = np.clip(
+        np.asarray(ref) + np.stack([np.asarray(vx, dtype=np.float64), np.asarray(wz, dtype=np.float64)], -1) * dt - odo,
+        -lim,
+        lim,
+    )
     return odo + e, e
 
 
@@ -119,17 +128,20 @@ def fric_turn_1(m, c, dwhl, dt, tau, w0, w1):
     return m, out
 
 
-# Balance-pitch trim that adapts by itself (the LQR's "bias", src/microchick/policy/lqr.py): the policy is shown the pitch reduced by
+# Balance-pitch trim that adapts by itself (the LQR's "bias", src/microchick/policy/lqr.py): the policy is shown
+# the pitch reduced by
 # the trim, and the trim follows the position error slowly - a robot whose balance pitch differs from the model's
 # (10.9 deg vs 8.6) then stands on the spot instead of holding a constant offset. Outside the policy, like the
-# friction compensation; the same code runs in the training env (v9) and in src/microchick/control/controller.py (--auto-trim).
+# friction compensation; the same code runs in the training env (v9) and in src/microchick/control/controller.py
+# (--auto-trim).
 # Only while the command is "stand" (vx = wz = 0) and on an error kept within TRIM_EX: the position lag while driving
 # and the roll-out after a release are the lean the robot needs, not a wrong balance pitch.
 TRIM_K, TRIM_MAX, TRIM_EX = 0.12, math.radians(6.0), 0.05     # rad per (m s) as lqr_design's k_bias; rad; m
 
 
 def trim_step(trim, ex, vx, wz, dt, k=TRIM_K):
-    """trim (rad), ex = position error (reference - odometry, m), vx / wz = the command -> new trim. Floats or arrays."""
+    """trim (rad), ex = position error (reference - odometry, m), vx / wz = the command -> new trim. Floats or
+    arrays."""
     still = (np.asarray(vx) == 0) & (np.asarray(wz) == 0)
     return np.clip(trim + still * k * np.clip(ex, -TRIM_EX, TRIM_EX) * dt, -TRIM_MAX, TRIM_MAX)
 
@@ -200,8 +212,8 @@ class NpPolicy:
         idx = sorted({int(k.split(".")[1]) for k in z.files if k.startswith("actor.")})
         self.layers = [(z["actor.%d.weight" % i], z["actor.%d.bias" % i]) for i in idx]
         self.obs_dim = self.layers[0][0].shape[1]          # OBS_DIM, or OBS_DIM + POS_DIM (v7: position error inputs)
-        self.profile = str(z["profile"]) if "profile" in z.files else None      # training profile, if present
-        self.hz = int(z["hz"]) if "hz" in z.files else 100                      # policy rate it was trained at (v10: 200)
+        self.profile = str(z["profile"]) if "profile" in z.files else None  # training profile, if present
+        self.hz = int(z["hz"]) if "hz" in z.files else 100  # policy rate it was trained at (v10: 200)
         assert self.obs_dim in (OBS_DIM, OBS_DIM + POS_DIM) and self.layers[-1][0].shape[0] == ACT_DIM, path
 
     def __call__(self, o):

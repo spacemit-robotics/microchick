@@ -23,18 +23,53 @@ from microchick.policy.teacher import hip_table
 
 # Allowed early / late contact detection (s) and minimum wheel clearance (mm).
 EARLY, LATE, UP = 0.011, 0.021, 30.0
-ACC_MM, ACC_PART = 8.0, 0.15                  # the wheels' height jump_fit computes from the free flight may differ from the rig's by the larger of these 
+# the wheels' height jump_fit computes from the free flight may differ from the rig's by the larger of these
+ACC_MM, ACC_PART = 8.0, 0.15
 POLICY = os.path.join(ROOT, "models/v10bc/policy.npz")
 PAD = T.PAD
-JUMP_KEY = 99                                          # the pad code of the jump key in these tests (run.py --jump-key: webpad.KEY_JUMP)
+JUMP_KEY = 99  # the pad code of the jump key in these tests (run.py --jump-key: webpad.KEY_JUMP)
 # Airborne torque fixture (left, right) in N m. Asymmetric vibration challenges the contact detector.
-RATTLE = [(-0.01, 0.04), (0.25, 0.03), (-0.01, 0.06), (-0.35, 0.02), (0.40, 0.00), (0.17, 0.04), (-0.37, 0.10),
-          (-0.12, 0.12), (0.07, -0.05), (0.37, 0.23), (-0.43, 0.01), (-0.36, -0.17), (0.36, -0.02), (-0.32, 0.03), (-0.40, 0.07),
-          (0.43, 0.07), (-0.10, 0.03), (-0.45, 0.05), (0.42, 0.09), (0.16, 0.01), (-0.55, 0.04)]
+RATTLE = [
+    (-0.01, 0.04),
+    (0.25, 0.03),
+    (-0.01, 0.06),
+    (-0.35, 0.02),
+    (0.40, 0.00),
+    (0.17, 0.04),
+    (-0.37, 0.10),
+    (-0.12, 0.12),
+    (0.07, -0.05),
+    (0.37, 0.23),
+    (-0.43, 0.01),
+    (-0.36, -0.17),
+    (0.36, -0.02),
+    (-0.32, 0.03),
+    (-0.40, 0.07),
+    (0.43, 0.07),
+    (-0.10, 0.03),
+    (-0.45, 0.05),
+    (0.42, 0.09),
+    (0.16, 0.01),
+    (-0.55, 0.04),
+]
 
 
-def jump(kp=30.0, key=None, lag=None, vx=0.0, line=0.0, rattle=False, roll=0.0, cfg=None, trace=None, acc=False, jk=False, stick=None):
-    """One jump of the runtime's own plan; key = (phase, 'down' | 'up' | 'stick' | 'estop' | 'jump') pressed when that phase starts.
+def jump(
+    kp=30.0,
+    key=None,
+    lag=None,
+    vx=0.0,
+    line=0.0,
+    rattle=False,
+    roll=0.0,
+    cfg=None,
+    trace=None,
+    acc=False,
+    jk=False,
+    stick=None,
+):
+    """One jump of the runtime's own plan; key = (phase, 'down' | 'up' | 'stick' | 'estop' | 'jump') pressed when
+    that phase starts.
     jk = the jump comes from the pad's jump key instead (run.py --jump-key kp), pressed so that the push is where the
     plan's would be; stick = (vx m/s, wz rad/s) held from 1.5 s before the press to 0.8 s after the push;
     key = ('w', ...) = pressed 0.3 s after the jump key, while the robot goes down."""
@@ -95,7 +130,24 @@ def jump_1(kp, key, vx, line, rattle, roll, trace, kw, cfg=None, acc=False, jk=F
         ctl.acc_on = True
         ctl.imu.configure(outputs="gyro,quat,accel", interval_ms=C.IMU_INTERVAL_MS)
     T.start_sequence(r)
-    st = dict(pushes=0, ph_prev=0, jk=None, stick=0, z0=None, up=0.0, phases=set(), pressed=None, air_ticks=0, early=0, late=0, stop=9.0, tau=0.0, k=0, t_up=None, dz=None)
+    st = dict(
+        pushes=0,
+        ph_prev=0,
+        jk=None,
+        stick=0,
+        z0=None,
+        up=0.0,
+        phases=set(),
+        pressed=None,
+        air_ticks=0,
+        early=0,
+        late=0,
+        stop=9.0,
+        tau=0.0,
+        k=0,
+        t_up=None,
+        dz=None,
+    )
 
     sense = ctl.sense
     ext = sim.ext = np.zeros((m.nbody, 6))                           # added to xfrc_applied every step
@@ -145,19 +197,36 @@ def jump_1(kp, key, vx, line, rattle, roll, trace, kw, cfg=None, acc=False, jk=F
         if c.jump_ph == 1 and st["ph_prev"] != 1:
             st["pushes"] += 1
         st["ph_prev"] = c.jump_ph
-        if c.state == control.RUN and c.jump_ph == 0 and st["z0"] is None and c.clock() - r.t_run > C.THRUST_T0 + C.THRUST_WAIT - 0.5:
+        if (
+            c.state == control.RUN
+            and c.jump_ph == 0
+            and st["z0"] is None
+            and c.clock() - r.t_run > C.THRUST_T0 + C.THRUST_WAIT - 0.5
+        ):
             st["z0"] = z
         if trace is not None and st["z0"] is not None and (c.jump_ph or trace):
             x = st["s"]
-            trace.append((c.clock(), c.jump_ph, int(c.air), -(x["tau"]["hip_l"] + x["tau"]["hip_r"]), 0.5 * (x["hip"][0] + x["hip"][1]),
-                          c.hip_of(c.cmd[2]), x["dhip"][0] + x["dhip"][1], 1000 * (z - st["z0"]), c.hip_kp, sim.tilt_deg()))
+            trace.append(
+                (
+                    c.clock(),
+                    c.jump_ph,
+                    int(c.air),
+                    -(x["tau"]["hip_l"] + x["tau"]["hip_r"]),
+                    0.5 * (x["hip"][0] + x["hip"][1]),
+                    c.hip_of(c.cmd[2]),
+                    x["dhip"][0] + x["dhip"][1],
+                    1000 * (z - st["z0"]),
+                    c.hip_kp,
+                    sim.tilt_deg(),
+                )
+            )
         if c.jump_ph:
             st["phases"].add(c.jump_ph)
             up = z - st["z0"]
             st["up"] = max(st["up"], up)
             if up > 0.001:
                 st["air_ticks"] += 1
-                if not c.air and 3 <= c.jump_ph <= 5:                  # the runtime says "landed", the wheels are in the air
+                if not c.air and 3 <= c.jump_ph <= 5:  # the runtime says "landed", the wheels are in the air
                     st["early"] += 1
             elif c.air and c.jump_ph >= 3 and st["air_ticks"]:           # ... "in the air", the wheels are down
                 st["late"] += 1
@@ -170,30 +239,92 @@ def jump_1(kp, key, vx, line, rattle, roll, trace, kw, cfg=None, acc=False, jk=F
     control.run_loop(ctl, sim.sleep_until, t_end=1.6 + C.THRUST_T0 + C.THRUST_WAIT + 4.0, on_tick=on_tick)
     L = r.log.array().astype(float)
     a = L[:, [control.COLUMNS.index("acc%d" % i) for i in range(3)]]
-    read = None                                                         # (mm, s in the air) as jump_fit reads them from the log
+    read = None  # (mm, s in the air) as jump_fit reads them from the log
     if acc:
         import contextlib
         import io
         with contextlib.redirect_stdout(io.StringIO()):
             rows = jump_fit.jumps(L, list(control.COLUMNS))
         read = (rows[0].get("ff_clr", math.nan), rows[0].get("ff_air", math.nan)) if rows else (math.nan, math.nan)
-    return dict(jk=jk, stick=stick, pushes=st["pushes"], acc=acc, acc_read=read, acc_nan=bool(np.isnan(a).all()), cfg=cfg, kp=kp, key=key, lag=kw.get("lag") and (kw["lag"]["hip_tau"], kw["lag"]["hip_vel"]), vx=vx, line=line, rattle=rattle, roll=roll, dz=st["dz"] or 0.0, late=st["late"] / C.IO_HZ, stop=st["stop"], tau=st["tau"], up=1000 * st["up"], phases=sorted(st["phases"]), pressed=st["pressed"] is not None,
-                air=st["air_ticks"] / C.IO_HZ, early=st["early"] / C.IO_HZ, state=ctl.state, trips=[str(t)[:60] for t in ctl.trips],
-                tilt=sim.tilt_deg(), motors=r.motors_on(), h=float(ctl.cmd[2]))
+    return dict(
+        jk=jk,
+        stick=stick,
+        pushes=st["pushes"],
+        acc=acc,
+        acc_read=read,
+        acc_nan=bool(np.isnan(a).all()),
+        cfg=cfg,
+        kp=kp,
+        key=key,
+        lag=kw.get("lag") and (kw["lag"]["hip_tau"], kw["lag"]["hip_vel"]),
+        vx=vx,
+        line=line,
+        rattle=rattle,
+        roll=roll,
+        dz=st["dz"] or 0.0,
+        late=st["late"] / C.IO_HZ,
+        stop=st["stop"],
+        tau=st["tau"],
+        up=1000 * st["up"],
+        phases=sorted(st["phases"]),
+        pressed=st["pressed"] is not None,
+        air=st["air_ticks"] / C.IO_HZ,
+        early=st["early"] / C.IO_HZ,
+        state=ctl.state,
+        trips=[str(t)[:60] for t in ctl.trips],
+        tilt=sim.tilt_deg(),
+        motors=r.motors_on(),
+        h=float(ctl.cmd[2]),
+    )
 
 
-CASES = ([dict(), dict(kp=6.0), dict(kp=3.0), dict(kp=3.5), dict(vx=0.3), dict(line=42.0), dict(kp=4.0, line=42.0), dict(lag=(0.0025, 0.003)), dict(kp=6.0, lag=(0.0025, 0.003)),
-          dict(rattle=True), dict(kp=6.0, rattle=True), dict(roll=0.05), dict(roll=-0.05), dict(kp=6.0, roll=0.1), dict(key=(4, "estop")),
-          dict(cfg=dict(JUMP_V_K=0.085)), dict(kp=6.0, cfg=dict(JUMP_V_K=0.085)), dict(kp=6.0, roll=0.1, cfg=dict(JUMP_V_K=0.085)),
-          dict(kp=6.0, cfg=dict(JUMP_V_K=0.05)), dict(kp=4.5), dict(kp=5.0), dict(kp=5.0, roll=0.1), dict(acc=True), dict(kp=6.0, acc=True)]
-         + [dict(key=(p, k)) for p in (1, 2, 3, 4, 5, 6) for k in ("down", "up")] + [dict(key=(p, "stick")) for p in (1, 3, 4, 5)])
+CASES = (
+    [
+        dict(),
+        dict(kp=6.0),
+        dict(kp=3.0),
+        dict(kp=3.5),
+        dict(vx=0.3),
+        dict(line=42.0),
+        dict(kp=4.0, line=42.0),
+        dict(lag=(0.0025, 0.003)),
+        dict(kp=6.0, lag=(0.0025, 0.003)),
+        dict(rattle=True),
+        dict(kp=6.0, rattle=True),
+        dict(roll=0.05),
+        dict(roll=-0.05),
+        dict(kp=6.0, roll=0.1),
+        dict(key=(4, "estop")),
+        dict(cfg=dict(JUMP_V_K=0.085)),
+        dict(kp=6.0, cfg=dict(JUMP_V_K=0.085)),
+        dict(kp=6.0, roll=0.1, cfg=dict(JUMP_V_K=0.085)),
+        dict(kp=6.0, cfg=dict(JUMP_V_K=0.05)),
+        dict(kp=4.5),
+        dict(kp=5.0),
+        dict(kp=5.0, roll=0.1),
+        dict(acc=True),
+        dict(kp=6.0, acc=True),
+    ]
+    + [dict(key=(p, k)) for p in (1, 2, 3, 4, 5, 6) for k in ("down", "up")]
+    + [dict(key=(p, "stick")) for p in (1, 3, 4, 5)]
+)
 # the pad's jump key (run.py --jump-key): standing, driving, turning; every pad key in every phase of it
-CASES += ([dict(jk=True), dict(jk=True, kp=6.0), dict(jk=True, kp=10.0, stick=(0.3, 0.0)), dict(jk=True, kp=6.0, stick=(0.15, 0.0)),
-           dict(jk=True, kp=10.0, stick=(-0.2, 0.0)), dict(jk=True, kp=10.0, stick=(0.0, 0.6)), dict(jk=True, kp=10.0, stick=(0.3, 0.5)),
-           dict(jk=True, key=(4, "estop")), dict(jk=True, key=("w", "estop"))]
-          + [dict(jk=True, key=(p, k)) for p in (1, 2, 3, 4, 5, 6) for k in ("jump", "down", "up")]
-          + [dict(jk=True, key=(p, "stick")) for p in (1, 3, 4, 5)]
-          + [dict(jk=True, key=("w", k)) for k in ("down", "up", "jump", "stick")])
+CASES += (
+    [
+        dict(jk=True),
+        dict(jk=True, kp=6.0),
+        dict(jk=True, kp=10.0, stick=(0.3, 0.0)),
+        dict(jk=True, kp=6.0, stick=(0.15, 0.0)),
+        dict(jk=True, kp=10.0, stick=(-0.2, 0.0)),
+        dict(jk=True, kp=10.0, stick=(0.0, 0.6)),
+        dict(jk=True, kp=10.0, stick=(0.3, 0.5)),
+        dict(jk=True, key=(4, "estop")),
+        dict(jk=True, key=("w", "estop")),
+    ]
+    + [dict(jk=True, key=(p, k)) for p in (1, 2, 3, 4, 5, 6) for k in ("jump", "down", "up")]
+    + [dict(jk=True, key=(p, "stick")) for p in (1, 3, 4, 5)]
+    + [dict(jk=True, key=("w", k)) for k in ("down", "up", "jump", "stick")]
+)
 
 
 def run(kw):
@@ -213,15 +344,25 @@ def show(args):
         if k.isupper():
             kw.setdefault("cfg", {})[k] = float(v)
             continue
-        kw[k] = (float(v) if k in ("kp", "vx", "line", "roll") else bool(int(v)) if k == "rattle" else tuple(0.001 * float(y) for y in v.split(":")) if k == "lag"
-                 else (int(v.split(":")[0]), v.split(":")[1]))
+        kw[k] = (
+            float(v)
+            if k in ("kp", "vx", "line", "roll")
+            else bool(int(v))
+            if k == "rattle"
+            else tuple(0.001 * float(y) for y in v.split(":"))
+            if k == "lag"
+            else (int(v.split(":")[0]), v.split(":")[1])
+        )
     tr = []
     q = jump(trace=tr, **kw)
     print("   t ms  ph air  load N m   hip   target  dhip sum  wheels mm  kp  tilt")
     t0 = tr[0][0]
     for r in tr:
         if r[0] - t0 < 1.2:
-            print("  %5.0f   %d  %d   %+6.2f  %+.3f  %+.3f   %+6.1f    %6.1f  %4.1f %5.1f" % ((1000 * (r[0] - t0),) + r[1:]))
+            print(
+                "  %5.0f   %d  %d   %+6.2f  %+.3f  %+.3f   %+6.1f    %6.1f  %4.1f %5.1f"
+                % ((1000 * (r[0] - t0),) + r[1:])
+            )
     print(q)
 
 
@@ -234,10 +375,27 @@ def main():
         negative = pool.map(sum_only, [dict(rattle=True)])
     fails = []
     for kw, q in zip(CASES, res):
-        name = "kp %g%s%s%s%s%s%s%s%s" % (q["kp"], ", accelerometer logged" if q["acc"] else "", ", flight expected x%.2f" % (q["cfg"]["JUMP_V_K"] / 0.065) if q["cfg"] else "", ", motor torque gone at %g rad/s" % q["line"] if q["line"] else "", ", simulated hip torque vibration" if q["rattle"] else "",
-                              ", lands one wheel %.0f mm first" % q["dz"] if q["roll"] else "", ", forward %.1f m/s" % q["vx"] if q["vx"] else "", ", hip drive lag %g / %g ms" % (1000 * q["lag"][0], 1000 * q["lag"][1]) if q["lag"] else "",
-                              (", pad %s %s" % (q["key"][1], "while it goes down" if q["key"][0] == "w" else "in phase %d" % q["key"][0])) if q["key"] else "") + (
-            ", by the jump key" if q["jk"] else "") + (", stick %+.2f m/s %+.1f rad/s" % q["stick"] if q["stick"] else "")
+        name = (
+            "kp %g%s%s%s%s%s%s%s%s"
+            % (
+                q["kp"],
+                ", accelerometer logged" if q["acc"] else "",
+                ", flight expected x%.2f" % (q["cfg"]["JUMP_V_K"] / 0.065) if q["cfg"] else "",
+                ", motor torque gone at %g rad/s" % q["line"] if q["line"] else "",
+                ", simulated hip torque vibration" if q["rattle"] else "",
+                ", lands one wheel %.0f mm first" % q["dz"] if q["roll"] else "",
+                ", forward %.1f m/s" % q["vx"] if q["vx"] else "",
+                ", hip drive lag %g / %g ms" % (1000 * q["lag"][0], 1000 * q["lag"][1]) if q["lag"] else "",
+                (
+                    ", pad %s %s"
+                    % (q["key"][1], "while it goes down" if q["key"][0] == "w" else "in phase %d" % q["key"][0])
+                )
+                if q["key"]
+                else "",
+            )
+            + (", by the jump key" if q["jk"] else "")
+            + (", stick %+.2f m/s %+.1f rad/s" % q["stick"] if q["stick"] else "")
+        )
         stands = q["state"] == control.RUN and not q["trips"] and q["tilt"] < 15.0
         bad = []
         cancel = bool(q["jk"] and q["key"] and q["key"][0] == "w" and q["key"][1] in ("down", "up"))
@@ -245,7 +403,9 @@ def main():
             bad.append("the phase never came")
         if q["key"] and q["key"][1] == "estop":
             if q["state"] == control.RUN or q["motors"] or not any("e-stop" in t for t in q["trips"]):
-                bad.append("e-stop did not switch the motors off: state %s, on %s, %s" % (q["state"], q["motors"], q["trips"]))
+                bad.append(
+                    "e-stop did not switch the motors off: state %s, on %s, %s" % (q["state"], q["motors"], q["trips"])
+                )
         else:
             if not stands:
                 bad.append("does not stand: state %s, tilt %.0f deg, %s" % (q["state"], q["tilt"], q["trips"]))
@@ -255,14 +415,20 @@ def main():
                 bad.append("the runtime had it landed %.0f ms before the wheels were down" % (1000 * q["early"]))
             if q["acc"]:
                 if not abs(q["acc_read"][0] - q["up"]) <= max(ACC_MM, ACC_PART * q["up"]):
-                    bad.append("jump_fit computes %.0f mm from the free flight, the wheels were %.0f mm up" % (q["acc_read"][0], q["up"]))
+                    bad.append(
+                        "jump_fit computes %.0f mm from the free flight, the wheels were %.0f mm up"
+                        % (q["acc_read"][0], q["up"])
+                    )
             elif not q["acc_nan"]:
                 bad.append("accelerometer columns filled without --imu-accel")
             if q["jk"] and not cancel and q["pushes"] != 1:
                 bad.append("%d pushes for one press of the jump key" % q["pushes"])
             if cancel:
                 if q["phases"] or abs(q["h"] - spec.H_STAND) > 1e-6:
-                    bad.append("a height button while it went down did not cancel the jump: phases %s, height command %.3f" % (q["phases"], q["h"]))
+                    bad.append(
+                        "a height button while it went down did not cancel the jump: phases %s, height command %.3f"
+                        % (q["phases"], q["h"])
+                    )
             elif q["kp"] <= 5.0:
                 if q["kp"] <= 3.0 and 3 in q["phases"]:
                     bad.append("legs pulled up in a hop of %.1f mm: phases %s" % (q["up"], q["phases"]))
@@ -273,8 +439,27 @@ def main():
                     bad.append("legs not up and down in the air: phases %s" % q["phases"])
                 if not ({6, 7} & set(q["phases"])):
                     bad.append("no squat seen at the landing: phases %s" % q["phases"])
-        print("  %-4s %-58s wheels %3.0f mm up, %3.0f ms in the air (flag off %2.0f ms early, %2.0f late), phases %s, tilt %.1f deg at the end, height command %.3f%s" % (
-            "FAIL" if bad else "ok", name, q["up"], 1000 * q["air"], 1000 * q["early"], 1000 * q["late"], "".join(str(p) for p in q["phases"]), q["tilt"], q["h"], (" | " + "; ".join(bad)) if bad else "") + (" | jump_fit from the free flight: %.0f mm, %.0f ms" % (q["acc_read"][0], 1000 * q["acc_read"][1]) if q["acc"] else ""))
+        print(
+            "  %-4s %-58s wheels %3.0f mm up, %3.0f ms in the air (flag off %2.0f ms early, %2.0f late), phases %s, "
+            "tilt %.1f deg at the end, height command %.3f%s"
+            % (
+                "FAIL" if bad else "ok",
+                name,
+                q["up"],
+                1000 * q["air"],
+                1000 * q["early"],
+                1000 * q["late"],
+                "".join(str(p) for p in q["phases"]),
+                q["tilt"],
+                q["h"],
+                (" | " + "; ".join(bad)) if bad else "",
+            )
+            + (
+                " | jump_fit from the free flight: %.0f mm, %.0f ms" % (q["acc_read"][0], 1000 * q["acc_read"][1])
+                if q["acc"]
+                else ""
+            )
+        )
         if bad:
             fails.append(name)
     n = sum(q["early"] > EARLY for q in negative)
@@ -285,7 +470,10 @@ def main():
     if fails:
         print("JUMP TEST FAILED: %s" % "; ".join(fails))
         sys.exit(1)
-    print("JUMP OK: %d scenarios covering controls, emergency stop, lag, weak thrust, vibration and uneven landings" % len(CASES))
+    print(
+        "JUMP OK: %d scenarios covering controls, emergency stop, lag, weak thrust, vibration and uneven landings"
+        % len(CASES)
+    )
 
 
 if __name__ == "__main__":

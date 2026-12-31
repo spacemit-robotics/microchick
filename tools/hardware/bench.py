@@ -57,7 +57,11 @@ def main():
             return r
         return g
 
-    fbus.write, fbus.read_available, link.read = timed_fn(fbus.write), timed_fn(fbus.read_available), timed_fn(link.read)
+    fbus.write, fbus.read_available, link.read = (
+        timed_fn(fbus.write),
+        timed_fn(fbus.read_available),
+        timed_fn(link.read),
+    )
     pad = fakehw.FakePad()
     c = CAL.load(path="/nonexistent")
     c["pad"].update(PAD)
@@ -101,7 +105,8 @@ def main():
         while script and script[0][0] <= now:
             script.pop(0)[1]()
 
-    rss = lambda: int(open("/proc/self/statm").read().split()[1]) * os.sysconf("SC_PAGE_SIZE") / 2 ** 20
+    def rss():
+        return int(open("/proc/self/statm").read().split()[1]) * os.sysconf("SC_PAGE_SIZE") / 2 ** 20
     rss0 = rss()
     control.run_loop(ctl, ports.sleep_until, t_end=t0 + a.seconds, on_tick=on_tick)
     rss1 = rss()
@@ -116,7 +121,11 @@ def main():
     cpu = np.array([x[2] for x in run]) * 1e3
     own = np.array([x[4] for x in run]) * 1e3
     pol = np.array([x[3] for x in run if x[3] > 0])
-    pct = lambda v: "p50 %.2f  p99 %.2f  p99.9 %.2f  max %.2f ms" % tuple(np.percentile(v, [50, 99, 99.9]).tolist() + [v.max()])
+    def pct(v):
+        return "p50 %.2f  p99 %.2f  p99.9 %.2f  max %.2f ms" % tuple(
+            np.percentile(v, [50, 99, 99.9]).tolist() + [v.max()]
+        )
+
     print("RUN ticks %d (%.1f s at %d Hz)" % (len(run), len(run) / C.IO_HZ, C.IO_HZ))
     print("tick start late : " + pct(late))
     print("tick compute    : " + pct(cpu) + "   (budget %.1f ms)" % (1e3 / C.IO_HZ))
@@ -135,9 +144,9 @@ def main():
         st, ln = x[5], x[2]
         hit = [(round(d * 1e3, 2), g) for t, d, g in gcev if t < st + ln and t + d > st]
         print("  slow tick %.2f ms in %s, GC inside: %s" % (ln * 1e3, x[0], hit or "none"))
-    for l in lines:
-        if "->" in l or "refused" in l:
-            print("  ", l.strip())
+    for line in lines:
+        if "->" in line or "refused" in line:
+            print("  ", line.strip())
 
 
 if __name__ == "__main__":

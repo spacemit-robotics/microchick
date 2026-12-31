@@ -9,7 +9,12 @@ FC() { timeout 2400 "$AI" freecadcmd -c "exec(open('$1').read())" 2>&1 | grep -v
 echo "== cad_build"; FC hardware/cad/cad_build.py > build/cad_build.log; grep -E "dropped|wing|SANITY|valid False|TOTAL" build/cad_build.log
 echo "== cad_check"; FC hardware/cad/cad_check.py | tee build/cad_check.log | grep -vE "^\s+min clearance" ; grep -E "min clearance" build/cad_check.log | head -6
 echo "== describe"; $PY hardware/cad/describe.py | tee build/describe.log | sed -n '1p;$p'
-echo "== urdf"; ( set +u; source /opt/ros/humble/setup.bash && check_urdf resources/urdf/chick.urdf | head -2 )
+echo "== urdf"
+(
+  set +u
+  # shellcheck source=/dev/null
+  source /opt/ros/humble/setup.bash && check_urdf resources/urdf/chick.urdf | head -2
+)
 echo "== mj_check"; $PY hardware/cad/mj_check.py
 echo "== sim"; SIMRC=0; $PY hardware/cad/sim.py > build/sim_summary.txt || SIMRC=$?; grep -vE "^(K|poles|pend) " build/sim_summary.txt
 [ "$SIMRC" = 0 ] || { echo "SIM GATE FAILED (exit $SIMRC)"; exit 1; }

@@ -1,12 +1,31 @@
 """Check reference enclosure clearances against cable and adapter envelopes.
 Samples the mesh around the K1 USB-A plugs, IMU USB-C plug and motor adapters."""
-import sys, numpy as np
+import numpy as np
 import wlib
 from adapters import board
 P = wlib.P
 names = [p["name"] for p in wlib.MAN["parts"]]
-LATER = [n for n in names if n.startswith(("shell_", "pocket_", "wing_", "tail_hatch", "eye_", "camera", "beak", "tuft", "speaker",
-                                           "buck_", "power_button", "magnet_", "steel_"))]
+LATER = [
+    n
+    for n in names
+    if n.startswith(
+        (
+            "shell_",
+            "pocket_",
+            "wing_",
+            "tail_hatch",
+            "eye_",
+            "camera",
+            "beak",
+            "tuft",
+            "speaker",
+            "buck_",
+            "power_button",
+            "magnet_",
+            "steel_",
+        )
+    )
+]
 def samples(t, step=0.6):
     out = [t.reshape(-1, 3)]
     a, b, c = t[:, 0], t[:, 1], t[:, 2]
@@ -14,24 +33,32 @@ def samples(t, step=0.6):
     n = np.minimum(np.ceil(area / step ** 2).astype(int), 40000)
     rng = np.random.default_rng(0)
     for k in np.nonzero(n > 0)[0]:
-        u = rng.random((n[k], 2)); f = u.sum(1) > 1; u[f] = 1 - u[f]
+        u = rng.random((n[k], 2))
+        f = u.sum(1) > 1
+        u[f] = 1 - u[f]
         out.append(a[k] + u[:, :1] * (b[k] - a[k]) + u[:, 1:] * (c[k] - a[k]))
     return np.concatenate(out)
 PTS = {n: samples(wlib.load_stl(n)) for n in LATER}
 def hits(b):
-    x0, x1, y0, y1, z0, z1 = b; out = []
+    x0, x1, y0, y1, z0, z1 = b
+    out = []
     for n, p in PTS.items():
         m = (p[:, 0] > x0) & (p[:, 0] < x1) & (p[:, 1] > y0) & (p[:, 1] < y1) & (p[:, 2] > z0) & (p[:, 2] < z1)
-        if m.any(): out.append(n)
+        if m.any():
+            out.append(n)
     return out
 def max_len(mk, lo=0.0, hi=80.0):
     """Longest L with no hit for box mk(L) (bisection; assumes monotone)."""
-    if hits(mk(0.5)): return 0.0, hits(mk(0.5))
+    if hits(mk(0.5)):
+        return 0.0, hits(mk(0.5))
     first = None
     for _ in range(18):
-        mid = 0.5 * (lo + hi); h = hits(mk(mid))
-        if h: hi, first = mid, h
-        else: lo = mid
+        mid = 0.5 * (lo + hi)
+        h = hits(mk(mid))
+        if h:
+            hi, first = mid, h
+        else:
+            lo = mid
     return lo, first
 print("reference enclosure parts:", len(LATER))
 print("\nK1 USB-A ports (face at y 45.5, +y = robot's left): longest straight plug (16 x 8 mm body) before it touches")
@@ -53,6 +80,10 @@ for side, name in ((1, "left"), (-1, "right")):
         bounds = np.column_stack((boxes[:, :, 0].min(0), boxes[:, :, 1].max(0))).ravel()
         print("  %-12s %s" % (name + " " + level, hits(bounds) or "clear"))
 print("\nspace round the mast inside the shell at z 33..52: free reach from the mast in each direction")
-for name, mk in (("to the rear (-x)", lambda L: (-22 - L, -22, 3, 19, 33, 52)), ("to the front (+x)", lambda L: (6, 6 + L, 3, 19, 33, 52)),
-                 ("to the left (+y)", lambda L: (-22, 6, 19, 19 + L, 33, 52))):
-    L, h = max_len(mk); print("  %-18s %5.1f mm, then %s" % (name, L, h))
+for name, mk in (
+    ("to the rear (-x)", lambda L: (-22 - L, -22, 3, 19, 33, 52)),
+    ("to the front (+x)", lambda L: (6, 6 + L, 3, 19, 33, 52)),
+    ("to the left (+y)", lambda L: (-22, 6, 19, 19 + L, 33, 52)),
+):
+    L, h = max_len(mk)
+    print("  %-18s %5.1f mm, then %s" % (name, L, h))

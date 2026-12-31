@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # rviz2 preview of the URDF with the 4-bar animated (crouch <-> extended)
-cd "$(dirname "$0")/../.."
+cd "$(dirname "$0")/../.." || exit 1
 ROOT=$(pwd)
 set +u
-source /opt/ros/humble/setup.bash
+# shellcheck source=/dev/null
+source /opt/ros/humble/setup.bash || exit 1
 prefix="$ROOT/build/ros_prefix"
 mkdir -p "$prefix/share/ament_index/resource_index/packages"
 touch "$prefix/share/ament_index/resource_index/packages/chick_description"

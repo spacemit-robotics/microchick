@@ -17,7 +17,10 @@ TORQUE = 0.20           # Simulated yaw disturbance about the body z axis (N m).
 
 def stick():
     """drive_command alone: the gated, clamped heading correction."""
-    print("the stick: straight above %.1f m/s holds the heading, a turn / a slow stick / a jump releases it" % C.YAW_HOLD_VMIN)
+    print(
+        "the stick: straight above %.1f m/s holds the heading, a turn / a slow stick / a jump releases it"
+        % C.YAW_HOLD_VMIN
+    )
     r = rig(None, policy="v13p4")
     c, p = r.ctl, r.pad
     c.set_speed_range(4.0, 1.0, 0.7, 2.0, 0.0, 1.5, C.VX_TOP_FAST)
@@ -42,12 +45,15 @@ def stick():
     check(abs(wz + C.YAW_HOLD_MAX) < 0.01, "1.0 rad left: the turn stops at YAW_HOLD_MAX (%+.2f rad/s)" % wz)
     c.heading = 1.0
     wz, ref = drive(F, 1.0, 200)
-    check(ref is None and wz > 0.5, "the stick turned: no heading held (%+.2f rad/s, the sideways limit of the speed)" % wz)
+    check(
+        ref is None and wz > 0.5,
+        "the stick turned: no heading held (%+.2f rad/s, the sideways limit of the speed)" % wz,
+    )
     c.heading = 1.0
     wz, ref = drive(0.3 * F, 0.0, 200)
     check(ref is None and abs(wz) < 0.01, "the speed command %.1f m/s: no heading held" % (0.3 * 4.0))
     c.heading = 1.0
-    c.jkey_ph = 1                               # a jump key pressed: the stick keeps its range but the heading is not held
+    c.jkey_ph = 1  # a jump key pressed: the stick keeps its range but the heading is not held
     wz, ref = drive(F, 0.0, 200)
     check(ref is None, "a jump under way: no heading held")
     c.jkey_ph = 0
@@ -68,7 +74,12 @@ def sim(gain, torque, turn=False):
 
     def sampled(name):  # Alternate the wheel-angle sampling offset each tick.
         q, w = joint(name)
-        return (q - w * (0.00055 if int(r.sim.clock() * C.IO_HZ) % 2 else -0.00055), w) if name.startswith("wheel") else (q, w)
+        return (
+            (q - w * (0.00055 if int(r.sim.clock() * C.IO_HZ) % 2 else -0.00055), w)
+            if name.startswith("wheel")
+            else (q, w)
+        )
+
     r.sim.joint = sampled
     ext = np.zeros_like(r.sim.d.xfrc_applied)
     ext[r.sim.base, 5] = torque                 # a constant yaw torque to the left, as the drift measured
@@ -96,15 +107,27 @@ def main():
     t = S0[:, 0]
     v = S0[(t >= 10.0) & (t < 11.0), 1].mean()
     d0, d1 = psi(S0, 4.5, 11.0), psi(S1, 4.5, 11.0)
-    print("    without: %.1f m/s, %.3f rad; with: %.1f m/s, %.3f rad" % (v, d0, S1[(S1[:, 0] >= 10.0) & (S1[:, 0] < 11.0), 1].mean(), d1))
+    print(
+        "    without: %.1f m/s, %.3f rad; with: %.1f m/s, %.3f rad"
+        % (v, d0, S1[(S1[:, 0] >= 10.0) & (S1[:, 0] < 11.0), 1].mean(), d1)
+    )
     check(abs(d0) > 0.15, "the torque alone turns it (%.2f rad over 6.5 s)" % d0)
-    check(abs(d1) < 0.4 * abs(d0), "with the hold the heading stays: %.3f rad (%.0f %% of %.3f)" % (d1, 100 * abs(d1) / abs(d0), d0))
+    check(
+        abs(d1) < 0.4 * abs(d0),
+        "with the hold the heading stays: %.3f rad (%.0f %% of %.3f)" % (d1, 100 * abs(d1) / abs(d0), d0),
+    )
     check(S1[:, 4].max() < 20.0, "and it stays up: the largest tilt %.0f deg" % S1[:, 4].max())
-    check(S1[(S1[:, 0] >= 10.0) & (S1[:, 0] < 11.0), 1].mean() > 3.0, "at %.1f m/s" % S1[(S1[:, 0] >= 10.0) & (S1[:, 0] < 11.0), 1].mean())
+    check(
+        S1[(S1[:, 0] >= 10.0) & (S1[:, 0] < 11.0), 1].mean() > 3.0,
+        "at %.1f m/s" % S1[(S1[:, 0] >= 10.0) & (S1[:, 0] < 11.0), 1].mean(),
+    )
     t = S1[:, 0]
     turn = psi(S1, 11.0, 12.5)
     after = psi(S1, 13.5, 16.5)
-    print("    the stick turned 11.0-12.5 s at %.1f m/s: %.2f rad; straight again 13.5-16.5 s: %.3f rad" % (S1[(t >= 11.2) & (t < 12.4), 1].mean(), turn, after))
+    print(
+        "    the stick turned 11.0-12.5 s at %.1f m/s: %.2f rad; straight again 13.5-16.5 s: %.3f rad"
+        % (S1[(t >= 11.2) & (t < 12.4), 1].mean(), turn, after)
+    )
     check(abs(turn) > 0.4, "a turned stick still turns it (%.2f rad)" % turn)
     check(abs(after) < 0.06, "straight again, the new heading is held (%.3f rad over 3 s)" % after)
     print("FAILED: %d" % len(FAILS) if FAILS else "YAW HOLD OK")
