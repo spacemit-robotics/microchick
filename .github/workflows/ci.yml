@@ -62,6 +62,7 @@ jobs:
     if: github.ref == 'refs/heads/main' && github.repository == 'spacemit-robotics/microchick'
     runs-on: ubuntu-latest
     permissions:
+      contents: read
       pages: write
       id-token: write
     concurrency:
@@ -71,6 +72,19 @@ jobs:
       name: github-pages
       url: ${{ steps.publish.outputs.page_url }}
     steps:
+      # Regression runs can finish out of order. Check main while holding the deployment lock.
+      - name: Check current main revision
+        id: revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          main_sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')
+          if [ "$main_sha" = "$GITHUB_SHA" ]; then
+            echo "current=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Skipping outdated simulator $GITHUB_SHA (main is $main_sha)"
+          fi
       - name: Deploy simulator to GitHub Pages
+        if: steps.revision.outputs.current == 'true'
         id: publish
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
