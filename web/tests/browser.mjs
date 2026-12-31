@@ -1,5 +1,5 @@
 // End-to-end check in headless Chrome (CDP, no extra packages): the page loads, real key / mouse events drive the
-// robot, falls recover. node web/tests/browser.mjs [outdir]   (needs google-chrome; starts serve.py on port 8799)
+// robot, falls recover. node web/tests/browser.mjs [outdir]   (needs google-chrome)
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
@@ -14,7 +14,12 @@ const procs = [];
 const fail = [];
 const check = (ok, what) => { console.log((ok ? "ok   " : "FAIL ") + what); if (!ok) fail.push(what); };
 
-procs.push(spawn("python3", [path.join(WEB, "serve.py"), "--no-open"], { env: { ...process.env, PORT: String(PORT) }, stdio: "ignore" }));
+// CI serves the extracted ZIP as a project site. Local runs use the development server.
+const pagesRoot = process.env.CHICK_PAGES_ROOT;
+const serverArgs = pagesRoot
+  ? ["-m", "http.server", String(PORT), "--bind", "127.0.0.1", "--directory", pagesRoot]
+  : [path.join(WEB, "serve.py"), "--no-open"];
+procs.push(spawn("python3", serverArgs, { env: { ...process.env, PORT: String(PORT) }, stdio: "ignore" }));
 const prof = fs.mkdtempSync("/tmp/chick-chrome-");
 const CHROME = process.env.CHROME || "google-chrome";
 const GL = process.env.SOFTGL === "0" ? [] : ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"];   // works without a GPU
@@ -83,7 +88,8 @@ const hold = async (codes, ms) => { for (const c of codes) await key("keyDown", 
 await cdp("Runtime.enable");
 await cdp("Page.enable");
 const t0 = Date.now();
-await cdp("Page.navigate", { url: `http://127.0.0.1:${PORT}/` });
+const site = pagesRoot ? "/microchick/" : "/";
+await cdp("Page.navigate", { url: `http://127.0.0.1:${PORT}${site}` });
 let up = false;
 for (let i = 0; i < 300 && !up; i++) { await sleep(200); up = await ev("!!(window.__chick && window.__chick.state)").catch(() => false); }
 check(up, `page up in ${((Date.now() - t0) / 1000).toFixed(1)} s`);

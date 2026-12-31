@@ -94,7 +94,7 @@ class Robot:
         m, d = self.m, self.d
         com, axle = self.com_axle()
         r = com - axle
-        l = math.hypot(r[0], r[2])
+        com_height = math.hypot(r[0], r[2])
         Ib = 0.0
         for i in self.nonwheel:
             Rm = d.ximat[i].reshape(3, 3)
@@ -106,7 +106,7 @@ class Robot:
         for i in self.wheels:
             Rm = d.ximat[i].reshape(3, 3)
             Iwh += (Rm @ np.diag(m.body_inertia[i]) @ Rm.T)[1, 1]
-        return dict(M=self.M, l=l, Ib=Ib, mw=mw, Iw=Iwh)
+        return dict(M=self.M, l=com_height, Ib=Ib, mw=mw, Iw=Iwh)
 
     def lqr(self, Q=(20.0, 8.0, 300.0, 6.0), Rw=40.0):
         p = self.pendulum()
@@ -266,7 +266,6 @@ def run(scenario="all", log_every=10, viewer=None, realtime=False, push_cut=-135
     jump = dict(t0=None, t_lift=None, t_land=None, max_clear=0.0, com0=None, com_max=-1, push_end=None)
     loads = dict(ground_N=0.0, loop_N=0.0, knee_N=0.0, hip_N=0.0, shoulder_N=0.0, max_hipz=-1e9, t_ground=0.0)
     f6 = np.zeros(6)
-    eq_rows = None
     t = 0.0
     step = 0
     st, out, wc = ctl.step(dt, 0.0)
@@ -400,9 +399,15 @@ def summarise(L, cols, ev, jump, T):
 
 
 GATE = dict(landing_max_phi_deg=12.0, end_phi_deg=2.0, push_recovered_phi_deg=2.0)
-SWEEP = [("push cut -133 mm", dict(push_cut=-133.0)), ("push cut -137 mm", dict(push_cut=-137.0)),
-         ("push torque -5%", dict(push_torque=0.95 * TPK_H)), ("mass -3%", dict(mass=0.97)), ("mass +3%", dict(mass=1.03)),
-         ("mass -6%", dict(mass=0.94)), ("mass +6%", dict(mass=1.06))]
+SWEEP = [
+    ("push cut -133 mm", dict(push_cut=-133.0)),
+    ("push cut -137 mm", dict(push_cut=-137.0)),
+    ("push torque -5%", dict(push_torque=0.95 * TPK_H)),
+    ("mass -3%", dict(mass=0.97)),
+    ("mass +3%", dict(mass=1.03)),
+    ("mass -6%", dict(mass=0.94)),
+    ("mass +6%", dict(mass=1.06)),
+]
 
 
 def variant(args):
@@ -421,11 +426,31 @@ def gate(label, r):
     bad = ["%s %.1f > %.1f" % (k, r[k], v) for k, v in GATE.items() if not r[k] < v]
     if r["body_touched_ground"]:
         bad.append("body touched the ground")
-    print("%-4s %-18s landing %5.1f deg  end %5.2f deg  leg bottom %6.1f mm  knee %4.0f N  wheel peak %.2f Nm  clear %3.0f mm  %s" % (
-        "BAD" if bad else "OK", label, r["landing_max_phi_deg"], r["end_phi_deg"], r["loads"]["max_hipz"], r["loads"]["knee_N"],
-        r["wheel_torque_peak_Nm"], r["jump_wheel_clearance_mm"], "; ".join(bad)), flush=True)
-    return dict(label=label, ok=not bad, why=bad, landing_max_phi_deg=r["landing_max_phi_deg"], end_phi_deg=r["end_phi_deg"],
-                max_hipz=r["loads"]["max_hipz"], knee_N=r["loads"]["knee_N"])
+    print(
+        "%-4s %-18s landing %5.1f deg  end %5.2f deg  leg bottom %6.1f mm  knee %4.0f N  wheel peak %.2f Nm  clear "
+        "%3.0f mm  %s"
+        % (
+            "BAD" if bad else "OK",
+            label,
+            r["landing_max_phi_deg"],
+            r["end_phi_deg"],
+            r["loads"]["max_hipz"],
+            r["loads"]["knee_N"],
+            r["wheel_torque_peak_Nm"],
+            r["jump_wheel_clearance_mm"],
+            "; ".join(bad),
+        ),
+        flush=True,
+    )
+    return dict(
+        label=label,
+        ok=not bad,
+        why=bad,
+        landing_max_phi_deg=r["landing_max_phi_deg"],
+        end_phi_deg=r["end_phi_deg"],
+        max_hipz=r["loads"]["max_hipz"],
+        knee_N=r["loads"]["knee_N"],
+    )
 
 
 if __name__ == "__main__":

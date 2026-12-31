@@ -31,7 +31,8 @@ class SerialPort:
 
 
 class RawSerial:
-    """dm_imu transport (write / read(size, timeout) / close) on pyserial without touching the port settings per read."""
+    """dm_imu transport (write / read(size, timeout) / close) on pyserial without touching the port settings per
+    read."""
 
     def __init__(self, path):
         import serial

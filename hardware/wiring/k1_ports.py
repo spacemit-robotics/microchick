@@ -2,7 +2,7 @@
 Assume two stacked USB-A pairs on the GPIO side and RJ45 opposite.
 The ports extend about 2.5 mm past the +y board edge."""
 import numpy as np
-from wlib import *
+from wlib import LINK, MAN, load_stl
 from geom import Mesh
 PCB_TOP, YE, XB, XF = 76.6, 42.5, -35.0, 21.0
 FACE = YE + 2.5

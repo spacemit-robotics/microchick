@@ -1,5 +1,5 @@
 name: Microchick
-on: [push, pull_request]
+on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read
 jobs:
@@ -25,7 +25,8 @@ jobs:
           PREFIX="$RUNNER_TEMP/staging" bash build.sh
           mv "$RUNNER_TEMP/staging" "$RUNNER_TEMP/microchick"
           cd "$RUNNER_TEMP/microchick"
-          export MICROCHICK_PYTHON="$(command -v python3)"
+          MICROCHICK_PYTHON="$(command -v python3)"
+          export MICROCHICK_PYTHON
           export MICROCHICK_STATE="$RUNNER_TEMP/uncalibrated"
           bin/microchick --help
           bin/microchick-run --help
@@ -40,9 +41,50 @@ jobs:
       - run: python -m pytest -q
       - run: sh scripts/prepare_web.sh
       - run: python web/package_pages.py
-      - run: sh scripts/test_web.sh
+      - name: Test packaged simulator under the Pages project path
+        run: |
+          python -m zipfile -e build/microchick-pages.zip "$RUNNER_TEMP/site/microchick"
+          CHICK_PAGES_ROOT="$RUNNER_TEMP/site" sh scripts/test_web.sh
       - run: python hardware/shell-front-rear/generate.py
       - run: python hardware/cad/check_release.py
       - run: python hardware/shell-front-rear/visuals.py --check
       - run: npm ci --prefix hardware/assembly
       - run: python -m hardware.assembly.build --check
+      - name: Upload tested simulator
+        if: github.ref == 'refs/heads/main' && github.repository == 'spacemit-robotics/microchick'
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: ${{ runner.temp }}/site/microchick
+          include-hidden-files: true
+
+  deploy:
+    needs: regression
+    if: github.ref == 'refs/heads/main' && github.repository == 'spacemit-robotics/microchick'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    concurrency:
+      group: github-pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      # Regression runs can finish out of order. Check main while holding the deployment lock.
+      - name: Check current main revision
+        id: revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          main_sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')
+          if [ "$main_sha" = "$GITHUB_SHA" ]; then
+            echo "current=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Skipping outdated simulator $GITHUB_SHA (main is $main_sha)"
+          fi
+      - name: Deploy simulator to GitHub Pages
+        if: steps.revision.outputs.current == 'true'
+        id: publish
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

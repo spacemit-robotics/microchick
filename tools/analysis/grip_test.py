@@ -1,7 +1,9 @@
-"""Hand-over on floors with little grip, through the real controller (src/microchick/control/controller.py) and the simulated hardware.
+"""Hand-over on floors with little grip, through the real controller (src/microchick/control/controller.py) and the
+simulated hardware.
 Each case: HOLD with the hand at `off` degrees from the model's balance pitch -> RUN -> hand lets go after 50 ms ->
 6 s. "stands" = no trip, rolled less than 0.30 m and wheels below 60 rad/s (the speed command is zero); "runs away" =
-stayed up but broke one of the two. Columns: outcome, largest tilt, largest wheel speed (no-load speed = 178 rad/s), how far it rolled, rms of the
+stayed up but broke one of the two. Columns: outcome, largest tilt, largest wheel speed (no-load speed = 178
+rad/s), how far it rolled, rms of the
 action change per policy step (hips / wheels) = shaking.
 `gyro x k` scales body rates in the observation to probe sensitivity to model error.
   usage: python tools/analysis/grip_test.py [--policy models/v5/policy.npz] [--build skeleton|full] [--quick]"""
@@ -53,9 +55,18 @@ def case(pol, build, friction, off, gyro=1.0, secs=6.0):
     whl = max(np.abs(run[:, CI("dwhl_l")]).max(), np.abs(run[:, CI("dwhl_r")]).max()) if len(run) else 0.0
     dist = float(np.linalg.norm(s.d.qpos[0:2] - x0[0])) if x0[0] is not None else float("nan")
     up = not trips and len(run) * 0.005 > secs - 0.3
-    ok = up and dist < ROLL_MAX and whl < WHEEL_MAX         # the command is zero speed: staying up while racing away fails
-    return dict(ok=ok, up=up, t=len(run) * 0.005, trip=trips[0] if trips else "", tilt=r.max_tilt_run, whl=whl, dist=dist,
-                hip=float(dA[:2].mean()), wheel=float(dA[2:].mean()))
+    ok = up and dist < ROLL_MAX and whl < WHEEL_MAX  # the command is zero speed: staying up while racing away fails
+    return dict(
+        ok=ok,
+        up=up,
+        t=len(run) * 0.005,
+        trip=trips[0] if trips else "",
+        tilt=r.max_tilt_run,
+        whl=whl,
+        dist=dist,
+        hip=float(dA[:2].mean()),
+        wheel=float(dA[2:].mean()),
+    )
 
 
 def main():
@@ -75,9 +86,20 @@ def main():
     for f, o, g in cases:
         c = case(pol, a.build, f, o, g)
         n_ok += c["ok"]
-        print("  %4.2f   %+3.0f   %3.1f   | %-14s %5.1f   %6.0f   %5.2f m   %.3f      %.3f" % (
-            f, o, g, "stands" if c["ok"] else "runs away" if c["up"] else ("%s @%.1fs" % (c["trip"][:9], c["t"])), c["tilt"], c["whl"], c["dist"],
-            c["hip"], c["wheel"]))
+        print(
+            "  %4.2f   %+3.0f   %3.1f   | %-14s %5.1f   %6.0f   %5.2f m   %.3f      %.3f"
+            % (
+                f,
+                o,
+                g,
+                "stands" if c["ok"] else "runs away" if c["up"] else ("%s @%.1fs" % (c["trip"][:9], c["t"])),
+                c["tilt"],
+                c["whl"],
+                c["dist"],
+                c["hip"],
+                c["wheel"],
+            )
+        )
     print("stands in %d of %d cases" % (n_ok, len(cases)))
 
 

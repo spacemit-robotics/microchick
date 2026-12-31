@@ -19,7 +19,8 @@ import numpy as np
 WEIGHTS = dict(th=0.10, dth=1.5, p=0.15, v=0.5, u=0.03)      # "one unit" of each state / of the torque in the cost
 FIRM = dict(WEIGHTS, u=0.05)                                 # stiffer set (config/lqr/<build>-firm.json)
 # sweep in the simulator (friction 0.15-0.6, hand-over +-6 deg, 8 ms command delay, pushes, lifted start): u 0.08
-# and above spins the wheels on poor grip, 0.05 and 0.03 stay up and calm (0.05: one case of friction 0.15 reaches 41 rad/s); without the limits below every set
+# and above spins the wheels on poor grip, 0.05 and 0.03 stay up and calm (0.05: one case of friction 0.15 reaches
+# 41 rad/s); without the limits below every set
 # runs away once a wheel slips (the speed and position gains feed on the spinning wheel).
 
 
@@ -42,28 +43,44 @@ def model_params(build="skeleton"):
     com = (m.body_mass[body, None] * d.xipos[body]).sum(0) / mb
     rc = com - axle
     rc = rc - (rc @ a) * a
-    l = float(np.linalg.norm(rc))
+    com_height = float(np.linalg.norm(rc))
     Ib = sum(about_axis(b, com) for b in body)
     mw = float(m.body_mass[wb].sum())
     Jw = sum(about_axis(b, axle) for b in wb)
     dofs = [int(m.jnt_dofadr[j]) for j in jw]
     Ja = float(m.dof_armature[dofs].sum())
     bw = float(m.dof_damping[dofs].sum())
-    lean = math.degrees(math.atan2(math.hypot(rc[0], rc[1]), rc[2]))   # centre of mass off the vertical in the start pose
-    return dict(mb=mb, l=l, Ib=Ib, mw=mw, Jw=Jw, Ja=Ja, b=bw, r=float(sim.m.geom_size[m.geom("c_wheel_l").id][0]),
-                start_lean_deg=lean, total=float(m.body_mass.sum()))
+    lean = math.degrees(
+        math.atan2(math.hypot(rc[0], rc[1]), rc[2])
+    )  # centre of mass off the vertical in the start pose
+    return dict(
+        mb=mb,
+        l=com_height,
+        Ib=Ib,
+        mw=mw,
+        Jw=Jw,
+        Ja=Ja,
+        b=bw,
+        r=float(sim.m.geom_size[m.geom("c_wheel_l").id][0]),
+        start_lean_deg=lean,
+        total=float(m.body_mass.sum()),
+    )
 
 
 def linear(P):
-    mb, l, Ib, mw, Jw, Ja, b, r = (P[k] for k in ("mb", "l", "Ib", "mw", "Jw", "Ja", "b", "r"))
-    M = np.array([[(mb + mw) * r * r + Jw + Ja, mb * r * l - Ja], [mb * r * l - Ja, mb * l * l + Ib + Ja]])
+    mb, com_height, Ib, mw, Jw, Ja, b, r = (P[k] for k in ("mb", "l", "Ib", "mw", "Jw", "Ja", "b", "r"))
+    M = np.array(
+        [
+            [(mb + mw) * r * r + Jw + Ja, mb * r * com_height - Ja],
+            [mb * r * com_height - Ja, mb * com_height * com_height + Ib + Ja],
+        ]
+    )
     Mi = np.linalg.inv(M)
     # q = [phi, theta]; forces = Fq q + Fd q' + Fu u (u = torque per wheel, T = 2 u)
-    Fq = np.array([[0.0, 0.0], [0.0, mb * 9.81 * l]])
+    Fq = np.array([[0.0, 0.0], [0.0, mb * 9.81 * com_height]])
     Fd = np.array([[-b, b], [b, -b]])
     Fu = np.array([2.0, -2.0])
     # state z = [theta, theta', p = r phi, v = r phi']
-    T = np.array([[0, 1.0], [0, 1.0], [r, 0], [r, 0]])               # rows pick theta / phi (scaled)
     A = np.zeros((4, 4))
     B = np.zeros((4, 1))
     acc_q, acc_d, acc_u = Mi @ Fq, Mi @ Fd, Mi @ Fu                    # [phi'', theta''] from q, q', u
@@ -105,24 +122,45 @@ START = dict(w_trip=60.0, start_pitch_max=math.radians(6.0), load_tau_min=0.45, 
 
 
 def gains(P, K, pitch0, weights=WEIGHTS, limits=LIMITS, start=START):
-    k_bias = abs(K[2] / K[0]) / 3.0                                    # the pitch bias follows with ~3 s
-    return dict(K=[float(x) for x in K], pitch0=float(pitch0), r=P["r"], k_bias=float(k_bias), bias_max=math.radians(6.0),
-                u_max=0.25, k_yaw=0.02, ki_yaw=0.15, d_max=0.06, weights=weights, model=P, **limits, **start)
+    k_bias = abs(K[2] / K[0]) / 3.0  # the pitch bias follows with ~3 s
+    return dict(
+        K=[float(x) for x in K],
+        pitch0=float(pitch0),
+        r=P["r"],
+        k_bias=float(k_bias),
+        bias_max=math.radians(6.0),
+        u_max=0.25,
+        k_yaw=0.02,
+        ki_yaw=0.15,
+        d_max=0.06,
+        weights=weights,
+        model=P,
+        **limits,
+        **start,
+    )
 
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--build", default="skeleton")
-    ap.add_argument("--pitch0-deg", type=float, default=None, help="balance pitch as the IMU reads it; default: found in the simulator by test_lqr.py --fit")
+    ap.add_argument(
+        "--pitch0-deg",
+        type=float,
+        default=None,
+        help="balance pitch as the IMU reads it; default: found in the simulator by test_lqr.py --fit",
+    )
     ap.add_argument("--out", default=None)
     ap.add_argument("--firm", action="store_true")
     a = ap.parse_args()
     P = model_params(a.build)
     wts = FIRM if a.firm else WEIGHTS
     K, poles, ol = design(P, weights=wts)
-    print("model (%s): body %.3f kg, centre of mass %.1f mm above the axle, Ib %.2e; wheels %.3f kg, Jw %.2e + armature %.2e, "
-          "damping %.1e; start pose: centre of mass %.2f deg off the vertical; total %.3f kg" % (
-              a.build, P["mb"], P["l"] * 1e3, P["Ib"], P["mw"], P["Jw"], P["Ja"], P["b"], P["start_lean_deg"], P["total"]))
+    print(
+        "model (%s): body %.3f kg, centre of mass %.1f mm above the axle, Ib %.2e; "
+        "wheels %.3f kg, Jw %.2e + armature %.2e, "
+        "damping %.1e; start pose: centre of mass %.2f deg off the vertical; total %.3f kg"
+        % (a.build, P["mb"], P["l"] * 1e3, P["Ib"], P["mw"], P["Jw"], P["Ja"], P["b"], P["start_lean_deg"], P["total"])
+    )
     print("open loop: falls with %.1f /s (time constant %.0f ms)" % (ol.real.max(), 1e3 / ol.real.max()))
     print("K (pitch, pitch rate, position, speed, last u) =", np.round(K, 4), " |poles| max %.4f" % np.abs(poles).max())
     if a.out:

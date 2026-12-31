@@ -230,11 +230,19 @@ shell_upper = largest(shell.common(upper_cut), "shell_upper")
 shell_lower = largest(shell.cut(upper_cut), "shell_lower")
 # lap lip on the lower half that slides 6 mm into the upper half
 lip = egg(dr=P.SHELL_T - 0.4).cut(egg(dr=2 * P.SHELL_T)).common(box(-200, 200, -200, 200, P.Z_SPLIT - 6, P.Z_SPLIT))
-lip = lip.fuse(egg(dr=P.SHELL_T + 0.3).cut(egg(dr=2 * P.SHELL_T)).common(box(-200, 200, -200, 200, P.Z_SPLIT, P.Z_SPLIT + 6)))
+lip = lip.fuse(
+    egg(dr=P.SHELL_T + 0.3).cut(egg(dr=2 * P.SHELL_T)).common(box(-200, 200, -200, 200, P.Z_SPLIT, P.Z_SPLIT + 6))
+)
 for sol in lip.cut(slot_both).Solids:
     if sol.Volume > 300.0:
         shell_lower = shell_lower.fuse(sol)
-YEL, CREAM, ORANGE, GREY, DARK = (0.98, 0.86, 0.35), (0.99, 0.93, 0.72), (0.96, 0.52, 0.12), (0.45, 0.45, 0.47), (0.08, 0.08, 0.08)
+YEL, CREAM, ORANGE, GREY, DARK = (
+    (0.98, 0.86, 0.35),
+    (0.99, 0.93, 0.72),
+    (0.96, 0.52, 0.12),
+    (0.45, 0.45, 0.47),
+    (0.08, 0.08, 0.08),
+)
 add("shell_upper", shell_upper, "base_link", "printed", "PLA", 1.0, color=YEL)
 FITS.append(("shell_upper", "shell_lower", "lap joint, 0.3 mm per side by construction"))
 add("shell_lower", shell_lower, "base_link", "printed", "PLA", 1.0, color=YEL)
@@ -371,7 +379,9 @@ for x, z in pick:
     WING_BOSSES = boss if WING_BOSSES is None else WING_BOSSES.fuse(boss)
     wing_l = wing_l.fuse(cyl_y((x, z), WING_R, yb, yw_max + 0.5).common(egg_scaled(K_OUT)))
     wing_l = wing_l.cut(cyl_y((x, z), 1.7, yb - 1, ht + 0.01))
-    wing_l = wing_l.cut(Part.makeCone(1.7, M3_TOP, M3_TOP - 1.7, V(x, ht - (M3_TOP - 1.7), z), V(0, 1, 0)))   # top circle at ht
+    wing_l = wing_l.cut(
+        Part.makeCone(1.7, M3_TOP, M3_TOP - 1.7, V(x, ht - (M3_TOP - 1.7), z), V(0, 1, 0))
+    )  # top circle at ht
     wing_l = wing_l.cut(cyl_y((x, z), 3.3, ht - 0.001, yo_max + 1.0))      # tool well over the head
     t_hi, t_lo = ht - csk_sink(M3_TOP, M3_DK[1]), ht - csk_sink(M3_TOP, M3_DK[0])     # largest / smallest head
     fast("wing M3x%d csk" % L, "csk", 3.0, L, (x, t_hi, z), (0, -1, 0), "wings", ["wing_l", "shell_lower"],
@@ -379,7 +389,9 @@ for x, z in pick:
          depth_left=round((t_lo - L) - (yb - hole), 2), head=(M3_DK[1], M3_DK[1] / 2 - 1.5), tool_d=4.0, qty=6,
          note="wing pad %.1f under the head; hole %.1f deep; boss %.1f long outside the shell" % (stack, hole, yb - ye))
     WING_SCREWS.append((x, z, yb, ht))
-print("wing bosses", [(round(x, 1), round(z, 1), round(yb - egg_y(x, z), 1)) for x, z, yb, ht in WING_SCREWS], flush=True)
+print(
+    "wing bosses", [(round(x, 1), round(z, 1), round(yb - egg_y(x, z), 1)) for x, z, yb, ht in WING_SCREWS], flush=True
+)
 add("wing_l", wing_l, "base_link", "printed", "PLA", 0.9, color=YEL)
 add("wing_r", mirror_y(wing_l), "base_link", "printed", "PLA", 0.9, color=YEL)
 
@@ -465,8 +477,10 @@ half = half.fuse(cyl_y((0, 0), 27.0, 3.0, 38.0).cut(cyl_y((0, 0), 23.2, 2.0, 39.
 ux, uz = P.LEG_U
 half = half.fuse(box(ux - 8, ux + 8, 26, P.Y_UBOSS[1], 18, uz + 8)).fuse(cyl_y((ux, uz), 8.0, 26, P.Y_UBOSS[1]))
 # web from the U arm into the sleeve wall (alone, the arm met the sleeve in a 0.6 mm corner);
-# x >= -30 keeps the battery bay free, y 0..34.1: from the split face (prints on the bed) to inside the pocket wall (34.5)
-on_r = lambda r, deg: (r * math.cos(math.radians(deg)), r * math.sin(math.radians(deg)))
+# x >= -30 keeps the battery bay free, y 0..34.1: from the split face (prints on the bed) to inside the pocket wall
+# (34.5)
+def on_r(r, deg):
+    return (r * math.cos(math.radians(deg)), r * math.sin(math.radians(deg)))
 U_WEB = [(-30.0, 30.0), (-30.0, 14.0), on_r(25.0, 168.0), on_r(25.0, 115.0), (ux + 8, 30.0)]
 half = half.fuse(prism_xz(U_WEB, 0.0, 34.1))
 floor = box(-70, -26, 0, 23, -44, -41)                   # battery floor, rear corner cut for the cap opening
@@ -483,7 +497,7 @@ half = half.fuse(box(-24, 34, 0, 25, -50, -47))           # IMU shelf
 half = half.fuse(box(-14, 14, 22, 25, -50, -24))          # shelf hanger to the sleeve
 half = half.fuse(box(24, 28, 0, 25, -27, 12))             # buck / switch plate
 KEEL_X = (-28.0, 18.0)
-KEEL_HOLE = 7.5                                           # M3 x 5.7 insert hole along the screw axis, from the inner skin
+KEEL_HOLE = 7.5  # M3 x 5.7 insert hole along the screw axis, from the inner skin
 keel = box(-33, 23, 0, 3, -100, -47)
 for x in KEEL_X:                                          # screw bosses down to the shell
     zb = z_inner_bottom(x, 7.0)
@@ -496,12 +510,14 @@ pads = None
 for x in KEEL_X:
     zb = z_inner_bottom(x, 7.0)
     kp, ka, kt = keel_axis(x, 7.0)
-    pad = box(x - 5, x + 5, 0, 12, zb - 5, zb + 12).fuse(Part.makeCylinder(5.0, KEEL_HOLE + 3.0, kp + ka * (kt - 0.5), ka))
+    pad = box(x - 5, x + 5, 0, 12, zb - 5, zb + 12).fuse(
+        Part.makeCylinder(5.0, KEEL_HOLE + 3.0, kp + ka * (kt - 0.5), ka)
+    )
     pads = pad if pads is None else pads.fuse(pad)
 half = half.fuse(keel.common(egg(dr=P.SHELL_T + 0.5))).fuse(pads.common(egg(dr=P.SHELL_T + 0.05)))
 # holes
 half = half.cut(cyl_y((0, 0), 23.2, 3.0, 60))             # motor bore (web stays solid)
-J_RECESS = 0.8      # countersink top 0.8 under the split face: any real head keeps >= 2.5 thread and ~1 mm to the bottom
+J_RECESS = 0.8  # countersink top 0.8 under the split face: any real head keeps >= 2.5 thread and ~1 mm to the bottom
 for i in range(4):                                        # J3507 back face: 4x M3 on D41 at 45 deg, csk from y = 0
     a = math.pi / 4 + i * math.pi / 2
     x, z = 20.5 * math.cos(a), 20.5 * math.sin(a)
@@ -514,7 +530,7 @@ for i in range(4):                                        # J3507 back face: 4x 
          engage=round(min(t_hi + 8.0, th0 + P.J3507_BACK["thread"]) - th0, 2),
          depth_left=round(P.Y_MOTOR[0] + P.J3507_BACK["drill"] - (t_lo + 8.0), 2), head=(M3_DK[1], M3_DK[1] / 2 - 1.5),
          tool_d=4.0, qty=8, note="from the split face before joining the halves")
-half = half.cut(box(-11, 11, 3, 14, -28.5, -19))          # window under the J3507 connector flat (SH1.0 plugs face down)
+half = half.cut(box(-11, 11, 3, 14, -28.5, -19))  # window under the J3507 connector flat (SH1.0 plugs face down)
 half = half.cut(cyl_y((ux, uz), 2.05, 26, 60))            # U shoulder screw: insert at the boss face
 half = half.cut(cyl_y((ux, uz), 2.05, P.Y_UBOSS[1] - 7.0, P.Y_UBOSS[1] + 1))
 for x in KEEL_X:
@@ -535,7 +551,9 @@ NUT_AF, NUT_T = 5.5, 2.4
 for x, z in HALF_BOLTS:
     right = right.fuse(ycyl(x, z, 4.6, -6.0, -2.9))
     rc = (NUT_AF / 2 + 0.15) / math.cos(math.pi / 6)
-    hexp = Part.makePolygon([V(x + rc * math.cos(a), -6.01, z + rc * math.sin(a)) for a in [i * math.pi / 3 for i in range(7)]])
+    hexp = Part.makePolygon(
+        [V(x + rc * math.cos(a), -6.01, z + rc * math.sin(a)) for a in [i * math.pi / 3 for i in range(7)]]
+    )
     right = right.cut(Part.Face(hexp).extrude(V(0, NUT_T + 0.2, 0)))
     right = right.cut(ycyl(x, z, M3_CLEAR / 2, -10, 10))
     fast("chassis M3x10 socket + hex nut", "socket", 3.0, 10.0, (x, 6.0, z), (0, -1, 0), "join halves",
@@ -598,7 +616,7 @@ for poly in slot_polys.values():
     pr = prism_xz(shrink_convex(poly, 0.4), 34.5, 36.0)
     outline = pr if outline is None else outline.fuse(pr)
 inner_36 = egg(dr=P.SHELL_T + 0.4)
-inner_36.translate(V(0, 34.5 - 36.0, 0))                  # its y = 34.5 section = the shell's y = 36 section: slides in along -y
+inner_36.translate(V(0, 34.5 - 36.0, 0))  # its y = 34.5 section = the shell's y = 36 section: slides in along -y
 pocket = outline.common(inner_36).cut(chassis).cut(cyl_y((0, 0), 27.5, 0, 60))
 pocket = pocket.cut(box(ux - 8.4, ux + 8.4, 20, 60, 17.6, uz + 8.4)).cut(cyl_y((ux, uz), 8.4, 20, 60))
 pocket = pocket.cut(shell_lower).cut(shell_upper)
@@ -631,7 +649,13 @@ for (x, y), (bx0, bx1) in TRAY_BRIDGES:                # 3 mm bridge as wide as 
     tray = tray.fuse(box(min(bx0, bx1), max(bx0, bx1), y - POST_R - 1.5, y + POST_R + 1.5, 68.0, 71.0))
 HEAD_MAG, CAP_SEATS = [], None
 for x, y in TRAY_POSTS:
-    zs = min(z_inner_top(x + POST_R * math.cos(a), y + POST_R * math.sin(a)) for a in [i * math.pi / 12 for i in range(24)]) - 0.8
+    zs = (
+        min(
+            z_inner_top(x + POST_R * math.cos(a), y + POST_R * math.sin(a))
+            for a in [i * math.pi / 12 for i in range(24)]
+        )
+        - 0.8
+    )
     zb = zs - MAGNET[1]                                   # flat underside of the cap seat; pocket roof at zs
     seat = zcyl(x, y, POST_R, zb, zb + 40.0).common(egg()).cut(zcyl(x, y, MAGNET[0] / 2, zb - 1.0, zs))
     CAP_SEATS = seat if CAP_SEATS is None else CAP_SEATS.fuse(seat)
@@ -644,11 +668,27 @@ for x in (-15.0, 1.0):
     for yy in (7.0, -7.0):
         tray = tray.cut(zcyl(x, yy, M3_CLEAR / 2, 60, 80))
         t_hi, t_lo = 71.0 - csk_sink(M3_TOP, M3_DK[1]), 71.0 - csk_sink(M3_TOP, M3_DK[0])
-        fast("tray to mast M3x8 csk", "csk", 3.0, 8.0, (x, yy, t_hi), (0, 0, -1), "head tray",
-             ["head_tray", "chassis_l" if yy > 0 else "chassis_r"], thread_in="M3x4 insert in the mast flange",
-             engage=round(68.0 - max(t_hi - 8.0, 68.0 - 4.0), 2), depth_left=round((t_lo - 8.0) - (68.0 - M3_INSERT[1]), 2),
-             head=(M3_DK[1], M3_DK[1] / 2 - 1.5), tool_d=4.0, qty=1)
-        tray = tray.cut(Part.makeCone(M3_CLEAR / 2, M3_TOP, M3_TOP - M3_CLEAR / 2, V(x, yy, 71 - (M3_TOP - M3_CLEAR / 2)), V(0, 0, 1)))
+        fast(
+            "tray to mast M3x8 csk",
+            "csk",
+            3.0,
+            8.0,
+            (x, yy, t_hi),
+            (0, 0, -1),
+            "head tray",
+            ["head_tray", "chassis_l" if yy > 0 else "chassis_r"],
+            thread_in="M3x4 insert in the mast flange",
+            engage=round(68.0 - max(t_hi - 8.0, 68.0 - 4.0), 2),
+            depth_left=round((t_lo - 8.0) - (68.0 - M3_INSERT[1]), 2),
+            head=(M3_DK[1], M3_DK[1] / 2 - 1.5),
+            tool_d=4.0,
+            qty=1,
+        )
+        tray = tray.cut(
+            Part.makeCone(
+                M3_CLEAR / 2, M3_TOP, M3_TOP - M3_CLEAR / 2, V(x, yy, 71 - (M3_TOP - M3_CLEAR / 2)), V(0, 0, 1)
+            )
+        )
 K1_HOLES = [(x, y) for x in (-31.5, 17.5) for y in (-39.0, 19.0)]   # MUSE Pi Pro, RPi pattern 58 x 49
 for x, y in K1_HOLES:
     tray = tray.fuse(zcyl(x, y, 3.0, 71.0, 75.0)).cut(zcyl(x, y, 1.1, 68.5, 75.5))
@@ -663,14 +703,26 @@ assert all(z < P.Z_SPLIT - 6 for x, z in WING["posts"])
 shell_lower = shell_lower.fuse(WING_BOSSES).fuse(mirror_y(WING_BOSSES))
 
 # rear hatch (charge leads) closed by a cover that carries the tail; hooks at the top, magnet at the bottom
-patch = outer.cut(inner).common(box(-140, -60, -HATCH["y"] + 0.3, HATCH["y"] - 0.3, HATCH["z0"] + 0.3, HATCH["z1"] - 0.3))
-hook = egg(dr=P.SHELL_T + 0.2).cut(egg(dr=P.SHELL_T + 2.2)).common(box(-140, -60, -10, 10, HATCH["z1"] - 4.0, HATCH["z1"] + 4.0))
-hook = hook.fuse(egg(dr=1.0).cut(egg(dr=P.SHELL_T + 2.2)).common(box(-140, -60, -10, 10, HATCH["z1"] - 4.0, HATCH["z1"] - 0.3)))
+patch = outer.cut(inner).common(
+    box(-140, -60, -HATCH["y"] + 0.3, HATCH["y"] - 0.3, HATCH["z0"] + 0.3, HATCH["z1"] - 0.3)
+)
+hook = (
+    egg(dr=P.SHELL_T + 0.2)
+    .cut(egg(dr=P.SHELL_T + 2.2))
+    .common(box(-140, -60, -10, 10, HATCH["z1"] - 4.0, HATCH["z1"] + 4.0))
+)
+hook = hook.fuse(
+    egg(dr=1.0).cut(egg(dr=P.SHELL_T + 2.2)).common(box(-140, -60, -10, 10, HATCH["z1"] - 4.0, HATCH["z1"] - 0.3))
+)
 tail_shape = [p for p in PARTS if p["name"] == "tail"][0]["shape"]
 hatch = patch.fuse(hook).fuse(tail_shape)
 remove_part("tail")
 add("tail_hatch", hatch, "base_link", "printed", "PLA", 0.8, color=YEL)
-ledge = egg(dr=P.SHELL_T).cut(egg(dr=P.SHELL_T + 5.0)).common(box(-140, -60, -12, 12, HATCH["z0"] - 4.0, HATCH["z0"] + 10.0))
+ledge = (
+    egg(dr=P.SHELL_T)
+    .cut(egg(dr=P.SHELL_T + 5.0))
+    .common(box(-140, -60, -12, 12, HATCH["z0"] - 4.0, HATCH["z0"] + 10.0))
+)
 zb = HATCH["z0"] + 3.0                                    # the D6 disc on the hatch stays above the hatch's lower edge
 xs, _ = egg_point(0.0, zb, front=False)
 nrm = egg_point(0.0, zb, front=False)[1]
@@ -751,12 +803,27 @@ for xc in (21.0 - 47.0, 21.0 - 29.1):
     k1 = k1.fuse(box(xc - 7.25, xc + 7.25, 25.5, 45.5, 76.6, 92.6))           # dual USB-A stack, 16 high
 k1 = k1.fuse(box(21.0 - 10.2 - 8.0, 21.0 - 10.2 + 8.0, 24.0, 45.5, 76.6, 90.1))  # RJ45, 13.5 high
 for x, y in K1_HOLES:
-    fast("K1 M2.5x6 pan", "pan", 2.5, 6.0, (x, y, 76.6 + 1.6), (0, 0, -1), "K1", ["k1_muse_pi_pro", "head_tray"],
-         host="head_tray",
-         thread_in="D2.2 pilot in the tray standoff", engage=round(75.0 - (76.6 - 6.0), 2), depth_left=round(76.6 - 6.0 - 68.5, 2),
-         head=(4.5, 1.6), tool_d=4.0, qty=1)
+    fast(
+        "K1 M2.5x6 pan",
+        "pan",
+        2.5,
+        6.0,
+        (x, y, 76.6 + 1.6),
+        (0, 0, -1),
+        "K1",
+        ["k1_muse_pi_pro", "head_tray"],
+        host="head_tray",
+        thread_in="D2.2 pilot in the tray standoff",
+        engage=round(75.0 - (76.6 - 6.0), 2),
+        depth_left=round(76.6 - 6.0 - 68.5, 2),
+        head=(4.5, 1.6),
+        tool_d=4.0,
+        qty=1,
+    )
 add("k1_muse_pi_pro", k1, "base_link", "purchased", mass_g=60, color=(0.1, 0.4, 0.1))
-add("speaker_mic", box(-18, 6, 4, 24, -62.5, -52.5), "base_link", "purchased", mass_g=20, color=(0.2, 0.2, 0.2))  # under the IMU screw heads
+add(
+    "speaker_mic", box(-18, 6, 4, 24, -62.5, -52.5), "base_link", "purchased", mass_g=20, color=(0.2, 0.2, 0.2)
+)  # under the IMU screw heads
 
 # eyes: Waveshare 1.28" round LCD (D37.5 board + 14.28 x 3.59 tab, active D32.4; thickness taken as 5)
 LCD_R, LCD_T, HOLD_R = 18.75, 5.0, 21.5
@@ -778,7 +845,9 @@ for (p, n), tag in zip(eye_frames, ("l", "r")):
     lcd = Part.makeCylinder(LCD_R, LCD_T, V(0, 0, -LCD_T))
     lcd = lcd.fuse(box(-LCD_R - 3.59, -LCD_R + 2, -7.14, 7.14, -LCD_T, -LCD_T + 1.6))   # tab, pointing down
     add(f"eye_lcd_{tag}", placed(lcd, m), "base_link", "purchased", mass_g=15, color=DARK)
-    ring = Part.makeCylinder(HOLD_R, LCD_T + 8.0, V(0, 0, -LCD_T - 1.5)).cut(Part.makeCylinder(LCD_R + 0.2, 20, V(0, 0, -LCD_T)))
+    ring = Part.makeCylinder(HOLD_R, LCD_T + 8.0, V(0, 0, -LCD_T - 1.5)).cut(
+        Part.makeCylinder(LCD_R + 0.2, 20, V(0, 0, -LCD_T))
+    )
     ring = ring.cut(box(-LCD_R - 6, -LCD_R + 4, -7.5, 7.5, -LCD_T - 0.01, 10))           # tab notch
     ring = ring.cut(box(-LCD_R + 2, -LCD_R + 8, -6, 6, -LCD_T - 3, -LCD_T + 0.01))        # cable slot in the back
     hold = placed(ring, m).common(egg(dr=P.SHELL_T))
@@ -839,10 +908,23 @@ for sgn, tag in ((1, "l"), (-1, "r")):
         cf = cf.cut(cyl_y(c, 1.7, 0, 100)).cut(cyl_y(c, 3.1, P.Y_CALF[0] - 1, P.Y_CALF[0] + 3.2))
         if sgn > 0:
             seat = P.Y_CALF[0] + 3.2
-            fast("calf to H3510 M3x10 socket", "socket", 3.0, 10.0, (c[0], seat - 3.0, c[1]), (0, 1, 0), "wheel module",
-                 ["calf_l", "h3510_stator_l"], thread_in="H3510 fixed face M3 x 4 (starts 1.6 in)",
-                 engage=round(seat + 10.0 - h_start, 2), depth_left=round(h_start + P.H3510_FIX["thread"] - seat - 10.0, 2),
-                 head=(5.5, 3.0), tool_d=3.0, qty=8, note="before the calf goes on the leg")
+            fast(
+                "calf to H3510 M3x10 socket",
+                "socket",
+                3.0,
+                10.0,
+                (c[0], seat - 3.0, c[1]),
+                (0, 1, 0),
+                "wheel module",
+                ["calf_l", "h3510_stator_l"],
+                thread_in="H3510 fixed face M3 x 4 (starts 1.6 in)",
+                engage=round(seat + 10.0 - h_start, 2),
+                depth_left=round(h_start + P.H3510_FIX["thread"] - seat - 10.0, 2),
+                head=(5.5, 3.0),
+                tool_d=3.0,
+                qty=8,
+                note="before the calf goes on the leg",
+            )
     add(f"calf_{tag}", side(cf), f"calf_{tag}", "printed", "PLA", 1.0, color=ORANGE)
 
     # D4 x 8 shoulder screws, M3 x 4 thread, head D7 x 3: U fixed in the chassis boss; K, C clamped in the calf
@@ -859,10 +941,23 @@ for sgn, tag in ((1, "l"), (-1, "r")):
              (f"pin_k_{tag}", f"calf_{tag}", "D4 shoulder in a D4.1 bore"),
              (f"pin_c_{tag}", f"calf_{tag}", "D4 shoulder in a D4.1 bore")]
     if sgn > 0:
-        fast("U shoulder D4x8 M3 + M4 nylon washer 1.5", "shoulder", 4.0, SH["l"], (S["U"][0], yu + SH["l"] + SH["head_h"], S["U"][1]),
-             (0, -1, 0), "legs", ["link_l", "washer_u_l", "chassis_l"], thread_in="M3x4 insert in the U boss",
-             engage=SH["thread"], depth_left=round(yu - SH["thread"] - (yu - M3_INSERT[1]), 2), head=(7.0, 3.0),
-             tool_d=3.0, qty=2, note="link end play %.1f" % (SH["l"] - 1.5 - (P.Y_THIGH[1] - P.Y_THIGH[0])))
+        fast(
+            "U shoulder D4x8 M3 + M4 nylon washer 1.5",
+            "shoulder",
+            4.0,
+            SH["l"],
+            (S["U"][0], yu + SH["l"] + SH["head_h"], S["U"][1]),
+            (0, -1, 0),
+            "legs",
+            ["link_l", "washer_u_l", "chassis_l"],
+            thread_in="M3x4 insert in the U boss",
+            engage=SH["thread"],
+            depth_left=round(yu - SH["thread"] - (yu - M3_INSERT[1]), 2),
+            head=(7.0, 3.0),
+            tool_d=3.0,
+            qty=2,
+            note="link end play %.1f" % (SH["l"] - 1.5 - (P.Y_THIGH[1] - P.Y_THIGH[0])),
+        )
     for key, lk_name, holder in (("K", "pin_k", f"thigh_{tag}"), ("C", "pin_c", f"link_{tag}")):
         # head outside the calf (reachable through the slot), shoulder through the calf, thread into the insert
         add(f"{lk_name}_{tag}", side(shoulder(S[key], P.Y_THIGH[1])), holder, "purchased", mass_g=1.5, material="steel",
@@ -884,8 +979,11 @@ for sgn, tag in ((1, "l"), (-1, "r")):
     plug.rotate(V(0, 0, 0), V(0, 1, 0), -math.degrees(W_PHI))
     plug.translate(V(pc[0], ys + 2.0, pc[1]))
     add(f"h3510_plug_{tag}", side(plug), f"calf_{tag}", "purchased", mass_g=1.0, color=(0.9, 0.9, 0.85))
-    can = cyl_y(S["W"], 21.0, P.Y_WFIXED_END + 0.5, ye - 3.0).fuse(
-        Part.makeCone(21.0, 18.0, 3.0, V(S["W"][0], ye - 3.0, S["W"][1]), V(0, 1, 0))).fuse(cyl_y(S["W"], 3.5, ye, ye + 1.0))
+    can = (
+        cyl_y(S["W"], 21.0, P.Y_WFIXED_END + 0.5, ye - 3.0)
+        .fuse(Part.makeCone(21.0, 18.0, 3.0, V(S["W"][0], ye - 3.0, S["W"][1]), V(0, 1, 0)))
+        .fuse(cyl_y(S["W"], 3.5, ye, ye + 1.0))
+    )
     add(f"h3510_rotor_{tag}", side(can), f"wheel_{tag}", "purchased", mass_g=46, color=(0.15, 0.15, 0.17))
     # hub: cup over the rotor can only (fixed housing and its connector stay free), 5.5 face plate on the rotor face,
     # 6x M3 x 8 countersunk on D16 (same screw as the rest of the csk joints), inner flange keeps the tyre
@@ -901,10 +999,22 @@ for sgn, tag in ((1, "l"), (-1, "r")):
         hub = hub.cut(Part.makeCone(1.7, M3_TOP, M3_TOP - 1.7, V(c[0], h1 - (M3_TOP - 1.7), c[1]), V(0, 1, 0)))
         if sgn > 0:
             t_hi, t_lo = h1 - csk_sink(M3_TOP, M3_DK[1]), h1 - csk_sink(M3_TOP, M3_DK[0])
-            fast("hub to rotor M3x8 csk", "csk", 3.0, 8.0, (c[0], t_hi, c[1]), (0, -1, 0), "wheel module",
-                 ["hub_l", "h3510_rotor_l"], thread_in="H3510 rotor face M3, 3.5 deep", engage=round(ye - (t_hi - 8.0), 2),
-                 depth_left=round((t_lo - 8.0) - (ye - P.H3510_ROT["depth"]), 2), head=(M3_DK[1], M3_DK[1] / 2 - 1.5),
-                 tool_d=4.0, qty=12)
+            fast(
+                "hub to rotor M3x8 csk",
+                "csk",
+                3.0,
+                8.0,
+                (c[0], t_hi, c[1]),
+                (0, -1, 0),
+                "wheel module",
+                ["hub_l", "h3510_rotor_l"],
+                thread_in="H3510 rotor face M3, 3.5 deep",
+                engage=round(ye - (t_hi - 8.0), 2),
+                depth_left=round((t_lo - 8.0) - (ye - P.H3510_ROT["depth"]), 2),
+                head=(M3_DK[1], M3_DK[1] / 2 - 1.5),
+                tool_d=4.0,
+                qty=12,
+            )
     add(f"hub_{tag}", side(hub), f"wheel_{tag}", "printed", "PLA", 0.7, color=ORANGE)
     tyre = cyl_y(S["W"], P.R_WHEEL, *P.Y_TYRE).cut(cyl_y(S["W"], 24.2, P.Y_TYRE[0] - 1, P.Y_TYRE[1] + 1))
     PRESS_FITS.append((f"hub_{tag}", f"tyre_{tag}", "TPU tyre 0.3 mm interference on the hub"))
@@ -967,7 +1077,9 @@ manifest["imu"] = dict(part="imu_dm_l1", pos=[IMU_C[0], IMU_C[1], 0.5 * (IMU_Z[0
 manifest["press_fits"] = PRESS_FITS
 manifest["fits"] = FITS
 for fs in FASTENERS:
-    print("FASTENER %-40s engage %-5s left %-5s %s" % (fs["name"], fs["engage"], fs["depth_left"], fs["note"]), flush=True)
+    print(
+        "FASTENER %-40s engage %-5s left %-5s %s" % (fs["name"], fs["engage"], fs["depth_left"], fs["note"]), flush=True
+    )
 total = sum(p["mass_g"] for p in manifest["parts"])
 manifest["total_mass_g"] = round(total, 1)
 json.dump(manifest, open(os.path.join(BUILD, "manifest.json"), "w"), indent=1)

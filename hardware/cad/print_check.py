@@ -8,7 +8,9 @@
     (the zones are the support text of the print list)
   - necks: material that parts from the body when every wall is thinned by NECK mm (joined only by a thin sliver)
 Run: venv python hardware/cad/print_check.py [--search part] -> build/print_check.json"""
-import json, math, sys
+import json
+import math
+import sys
 import numpy as np
 import trimesh
 from scipy import ndimage, sparse
@@ -84,8 +86,14 @@ def patch_inradius(mesh, faces, area, res=0.1):
 
 def in_zone(pts, zones):
     for label, b, kind in zones:
-        inside = ((pts[:, 0] >= b[0] - 0.5) & (pts[:, 0] <= b[1] + 0.5) & (pts[:, 1] >= b[2] - 0.5) & (pts[:, 1] <= b[3] + 0.5)
-                  & (pts[:, 2] >= b[4] - 0.5) & (pts[:, 2] <= b[5] + 0.5))
+        inside = (
+            (pts[:, 0] >= b[0] - 0.5)
+            & (pts[:, 0] <= b[1] + 0.5)
+            & (pts[:, 1] >= b[2] - 0.5)
+            & (pts[:, 1] <= b[3] + 0.5)
+            & (pts[:, 2] >= b[4] - 0.5)
+            & (pts[:, 2] <= b[5] + 0.5)
+        )
         if inside.mean() >= ZONE_SHARE:
             return label
     return None
@@ -104,14 +112,15 @@ def analyse(name, d, quick=False, zones=()):
     M = M[:, :, k0:]
     lo = lo + np.array([0, 0, k0 * pitch])
     shift, Rinv = m_shift(m, R), np.linalg.inv(R)
-    to_robot = lambda idx: trimesh.transform_points(lo + (np.atleast_2d(idx) + 0.5) * pitch + shift, Rinv)
+    def to_robot(idx):
+        return trimesh.transform_points(lo + (np.atleast_2d(idx) + 0.5) * pitch + shift, Rinv)
     res = dict(part=name, down=list(map(float, d)), pitch=pitch, odd_columns=bad_cols,
                bodies=sum(1 for b in m.split(only_watertight=False) if abs(b.volume) > 0.1),
                volume_err=round(float(M.sum() * pitch ** 3 / m.volume - 1), 3))
     # bed + stability
     first = M[:, :, 0] | M[:, :, 1]
     pts = np.argwhere(first)
-    res["contact_mm2"] = round(float(M[:, :, 0].sum() + M[:, :, 1].sum()) * pitch ** 2 / 2, 1)   # mean of layers 0 and 1
+    res["contact_mm2"] = round(float(M[:, :, 0].sum() + M[:, :, 1].sum()) * pitch**2 / 2, 1)  # mean of layers 0 and 1
     stable = False
     if len(pts) >= 3:
         try:
@@ -221,9 +230,20 @@ def main():
         name = sys.argv[sys.argv.index("--search") + 1]
         for d in ((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1)):
             r = analyse(name, d, quick=True)
-            print("%s down %-12s contact %7.1f stable %-5s islands %6.1f ledges %6.1f bridges %6.1f mm2 (max reach %s)" % (
-                name, d, r["contact_mm2"], r["stable"], r["islands"]["area"], r["ledges"]["area"], r["bridges"]["area"],
-                max([x.get("far", 0) for x in r["needs"]], default=0)), flush=True)
+            print(
+                "%s down %-12s contact %7.1f stable %-5s islands %6.1f ledges %6.1f bridges %6.1f mm2 (max reach %s)"
+                % (
+                    name,
+                    d,
+                    r["contact_mm2"],
+                    r["stable"],
+                    r["islands"]["area"],
+                    r["ledges"]["area"],
+                    r["bridges"]["area"],
+                    max([x.get("far", 0) for x in r["needs"]], default=0),
+                ),
+                flush=True,
+            )
         return
     twins = {n for n in printed if n.endswith("_r") or "_r_" in n}
     out, bad = [], 0
@@ -246,7 +266,9 @@ def main():
         if not r["stable"] and not zones and "brim" not in sup:
             flags.append("does not stand on its first layer and the list gives no supports or brim")
         for u in r["unlisted"][:3]:
-            flags.append("%s %.1f mm2 at %s (print z %.1f) not in the support list" % (u["kind"], u["area"], u["at"], u["z"]))
+            flags.append(
+                "%s %.1f mm2 at %s (print z %.1f) not in the support list" % (u["kind"], u["area"], u["at"], u["z"])
+            )
         if len(r["unlisted"]) > 3:
             flags.append("+%d more unlisted" % (len(r["unlisted"]) - 3))
         if r["necks"]:
@@ -254,13 +276,36 @@ def main():
         r["flags"] = flags
         bad += bool(flags)
         out.append(r)
-        print("%-4s %-14s bodies %d contact %7.1f stable %-5s islands %3d/%6.1f  ledges %3d/%6.1f  bridges %3d/%6.1f  slopes %3d/%7.1f mm2  necks %d  zones %s | %s" % (
-            "BAD" if flags else "OK", name, r["bodies"], r["contact_mm2"], r["stable"], r["islands"]["n"], r["islands"]["area"],
-            r["ledges"]["n"], r["ledges"]["area"], r["bridges"]["n"], r["bridges"]["area"], r["slopes"]["n"], r["slopes"]["area"], len(r["necks"]),
-            "/".join(r["zones_used"]) or "-", "; ".join(flags)), flush=True)
+        print(
+            "%-4s %-14s bodies %d contact %7.1f stable %-5s islands %3d/%6.1f  ledges %3d/%6.1f  bridges %3d/%6.1f  "
+            "slopes %3d/%7.1f mm2  necks %d  zones %s | %s"
+            % (
+                "BAD" if flags else "OK",
+                name,
+                r["bodies"],
+                r["contact_mm2"],
+                r["stable"],
+                r["islands"]["n"],
+                r["islands"]["area"],
+                r["ledges"]["n"],
+                r["ledges"]["area"],
+                r["bridges"]["n"],
+                r["bridges"]["area"],
+                r["slopes"]["n"],
+                r["slopes"]["area"],
+                len(r["necks"]),
+                "/".join(r["zones_used"]) or "-",
+                "; ".join(flags),
+            ),
+            flush=True,
+        )
         if "--dump" in sys.argv:
             for u in sorted(r["needs"], key=lambda u: -u["area"])[:40]:
-                print("        %-6s z %5.1f %7.1f mm2 reach %-5s box %s  zone %s" % (u["kind"], u["z"], u["area"], u.get("far", "-"), u["box"], u["zone"]), flush=True)
+                print(
+                    "        %-6s z %5.1f %7.1f mm2 reach %-5s box %s  zone %s"
+                    % (u["kind"], u["z"], u["area"], u.get("far", "-"), u["box"], u["zone"]),
+                    flush=True,
+                )
     json.dump(out, open("build/print_check.json", "w"), indent=1)
     print("PRINT CHECK: %d parts, %d flagged" % (len(out), bad), flush=True)
 

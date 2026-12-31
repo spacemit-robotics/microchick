@@ -1,10 +1,16 @@
 """FreeCAD interference + kinematic sweep check (run with freecadcmd)."""
-import json, math, os, sys, itertools
+import json
+import math
+import os
+import sys
+import itertools
 import FreeCAD as App
 import Part
-ROOT = os.environ.get("CHICK_ROOT", os.getcwd())
-sys.path.insert(0, os.path.join(ROOT, "hardware", "cad"))
+# FreeCAD executes this file without adding the CAD directory to sys.path.
+sys.path.insert(0, os.path.join(os.environ.get("CHICK_ROOT", os.getcwd()), "hardware", "cad"))
 import params as P
+
+ROOT = os.environ.get("CHICK_ROOT", os.getcwd())
 V = App.Vector
 man = json.load(open(os.path.join(ROOT, "build/manifest.json")))
 shapes = {p["name"]: Part.read(os.path.join(ROOT, "build/step", p["name"] + ".step")) for p in man["parts"]}
@@ -36,12 +42,12 @@ S0 = P.STAND
 def placement_for(part, pose):
     q = P.joint_angles(pose)
     lk = link[part]
-    m = App.Matrix()
     def rot_about(c, ang):  # rotation about +y through (c_x, c_z): angle ang -> ang - q
-        pl = App.Placement(V(0, 0, 0), App.Rotation(V(0, 1, 0), -math.degrees(-ang)))
         # FreeCAD rotation about +y by +a maps x->x cos a - z sin a ... use explicit matrix
         ca, sa = math.cos(ang), math.sin(ang)
-        mm = App.Matrix(ca, 0, sa, c[0] - ca * c[0] - sa * c[1], 0, 1, 0, 0, -sa, 0, ca, c[1] + sa * c[0] - ca * c[1], 0, 0, 0, 1)
+        mm = App.Matrix(
+            ca, 0, sa, c[0] - ca * c[0] - sa * c[1], 0, 1, 0, 0, -sa, 0, ca, c[1] + sa * c[0] - ca * c[1], 0, 0, 0, 1
+        )
         return mm
     if lk.startswith("thigh"):
         return rot_about(S0["S"], q["hip"])
@@ -50,13 +56,13 @@ def placement_for(part, pose):
     if lk.startswith("calf") or lk.startswith("wheel"):
         mm = rot_about(S0["K"], q["calf_abs"])
         Kn = pose["K"]
-        t = App.Matrix(); t.move(V(Kn[0] - S0["K"][0], 0, Kn[1] - S0["K"][1]))
+        t = App.Matrix()
+        t.move(V(Kn[0] - S0["K"][0], 0, Kn[1] - S0["K"][1]))
         return t.multiply(mm)
     return None
 
 # sanity of the transform: moved stand points must land on the pose points
 def chk(pose):
-    q = P.joint_angles(pose)
     errs = []
     for part, pt_stand, pt_pose in (("thigh_l", S0["K"], pose["K"]), ("link_l", S0["C"], pose["C"]),
                                     ("calf_l", S0["C"], pose["C"]), ("calf_l", S0["W"], pose["W"])):
@@ -80,16 +86,30 @@ for z in zs:
         sh = sh.transformGeometry(placement_for(n, pose)) if False else sh
         sh.transformShape(placement_for(n, pose))
         moved[n] = sh
-    pairs = [(a, b) for a in leg for b in body] + [(a, b) for a, b in itertools.combinations(leg, 2) if link[a] != link[b]]
+    pairs = [(a, b) for a in leg for b in body] + [
+        (a, b) for a, b in itertools.combinations(leg, 2) if link[a] != link[b]
+    ]
     for a, b in pairs:
-        sa = moved[a]; sb = moved[b] if b in moved else shapes[b]
+        sa = moved[a]
+        sb = moved[b] if b in moved else shapes[b]
         v = overlap(sa, sb)
         if v > 0.5:
             hits.append((z, a, b, round(v, 1)))
-    for a, b in (("tyre_l", "shell_lower"), ("tyre_l", "wing_l"), ("h3510_rotor_l", "shell_lower"),
-                 ("calf_l", "shell_lower"), ("calf_l", "wing_l"), ("thigh_l", "link_l"), ("thigh_l", "shell_lower"),
-                 ("link_l", "shell_upper"), ("link_l", "shell_lower"), ("calf_l", "shell_upper"), ("link_l", "battery_6s850"),
-                 ("thigh_l", "pin_u_l"), ("h3510_stator_l", "wing_l")):
+    for a, b in (
+        ("tyre_l", "shell_lower"),
+        ("tyre_l", "wing_l"),
+        ("h3510_rotor_l", "shell_lower"),
+        ("calf_l", "shell_lower"),
+        ("calf_l", "wing_l"),
+        ("thigh_l", "link_l"),
+        ("thigh_l", "shell_lower"),
+        ("link_l", "shell_upper"),
+        ("link_l", "shell_lower"),
+        ("calf_l", "shell_upper"),
+        ("link_l", "battery_6s850"),
+        ("thigh_l", "pin_u_l"),
+        ("h3510_stator_l", "wing_l"),
+    ):
         sb = moved[b] if b in moved else shapes[b]
         d = moved[a].distToShape(sb)[0]
         if (a, b) not in mind or d < mind[(a, b)][0]:

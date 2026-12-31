@@ -35,8 +35,13 @@ STALE_S, LOST_S = 0.3, 2.0
 SEAT_S = 2.5  # Allow one missed 1 s browser ping. This only affects ownership of the page.
 AX_VX, AX_WZ = 0, 1                                   # +1 = forward, +1 = turn left
 KEY_START, KEY_ESTOP, KEY_DEADMAN, KEY_H_UP, KEY_H_DOWN, KEY_JUMP = 1, 2, 3, 4, 5, 6
-BUTTONS = {"start": KEY_START, "estop": KEY_ESTOP, "h_up": KEY_H_UP, "h_down": KEY_H_DOWN,
-           "jump": KEY_JUMP}      # jump: only run.py --jump-key listens (it adds the key to its pad map; PADMAP = calib stays as it is)
+BUTTONS = {
+    "start": KEY_START,
+    "estop": KEY_ESTOP,
+    "h_up": KEY_H_UP,
+    "h_down": KEY_H_DOWN,
+    "jump": KEY_JUMP,
+}  # jump: only run.py --jump-key listens (it adds the key to its pad map; PADMAP = calib stays as it is)
 PADMAP = {"vx_axis": AX_VX, "vx_sign": 1, "wz_axis": AX_WZ, "wz_sign": 1, "start": KEY_START, "estop": KEY_ESTOP,
           "deadman": KEY_DEADMAN, "h_up": KEY_H_UP, "h_down": KEY_H_DOWN}
 LOG_KEEP = 60
@@ -76,8 +81,22 @@ class WebPad:
         self.path = "web:%d" % http_port
         if spawn:
             self.proc = subprocess.Popen(
-                [sys.executable, "-m", "microchick.teleop.webpad", "serve", "--http", str(http_port), "--cmd", str(cmd_port),
-                 "--status", str(status_port), "--parent", str(os.getpid())], start_new_session=True)
+                [
+                    sys.executable,
+                    "-m",
+                    "microchick.teleop.webpad",
+                    "serve",
+                    "--http",
+                    str(http_port),
+                    "--cmd",
+                    str(cmd_port),
+                    "--status",
+                    str(status_port),
+                    "--parent",
+                    str(os.getpid()),
+                ],
+                start_new_session=True,
+            )
             time.sleep(0.4)
             if self.proc.poll() is not None:
                 self.rx.close()
@@ -316,7 +335,8 @@ class Hub:
         out = []
         with self.lock:
             if t == "c" and c is self.driver:
-                clamp = lambda x: max(-1.0, min(1.0, float(x)))
+                def clamp(x):
+                    return max(-1.0, min(1.0, float(x)))
                 self.last = (clamp(m.get("vx", 0.0)), clamp(m.get("wz", 0.0)), 1 if m.get("dm") else 0)
                 self.forward(True)
             elif t == "b" and m.get("k") in BUTTONS:

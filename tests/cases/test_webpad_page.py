@@ -1,4 +1,5 @@
-"""src/microchick/teleop/webpad.html in a real browser: headless Chrome driven over its debugging port (no extra packages), the real
+"""src/microchick/teleop/webpad.html in a real browser: headless Chrome driven over its debugging port (no extra
+packages), the real
 web pad server, real key events. PC only: needs Chrome (CHROME=<binary>); NO_CHROME=1 skips it on purpose.
 Checked (an e-stop pressed while START was held down did not end the hold, START went out 0.5 s later):
 a START hold under way ends with the e-stop (key and button), with a window that loses the focus and with the driver's
@@ -150,8 +151,11 @@ def main():
             cdp.key("keyUp", "Enter")
             time.sleep(0.25)
             got = [k for t, k in events if t >= t0]
-            ok((W.KEY_START in got) == start_wanted and (not estop_wanted or W.KEY_ESTOP in got),
-               "%s: %s (keys that reached the loop: %s)" % (what, "START goes out" if start_wanted else "no START", got))
+            ok(
+                (W.KEY_START in got) == start_wanted and (not estop_wanted or W.KEY_ESTOP in got),
+                "%s: %s (keys that reached the loop: %s)"
+                % (what, "START goes out" if start_wanted else "no START", got),
+            )
             if after:
                 after()
                 time.sleep(0.3)
@@ -171,26 +175,50 @@ def main():
         case("START held 0.9 s", None, True)
         tap()
         case("START held, e-stop key 0.1 s later", space, False, estop_wanted=True)
-        case("START held, e-stop button 0.1 s later",
-             lambda: cdp.ev('document.getElementById("estop").dispatchEvent(new PointerEvent("pointerdown", {bubbles:true}))'),
-             False, estop_wanted=True)
-        case("START held, the window loses the focus 0.1 s later", lambda: cdp.ev('window.dispatchEvent(new Event("blur"))'), False)
-        case("START held, the driver's seat goes 0.1 s later", lambda: role("viewer"), False, after=lambda: role("driver"))
+        case(
+            "START held, e-stop button 0.1 s later",
+            lambda: cdp.ev(
+                'document.getElementById("estop").dispatchEvent(new PointerEvent("pointerdown", {bubbles:true}))'
+            ),
+            False,
+            estop_wanted=True,
+        )
+        case(
+            "START held, the window loses the focus 0.1 s later",
+            lambda: cdp.ev('window.dispatchEvent(new Event("blur"))'),
+            False,
+        )
+        case(
+            "START held, the driver's seat goes 0.1 s later",
+            lambda: role("viewer"),
+            False,
+            after=lambda: role("driver"),
+        )
         ok(cdp.ev(ready), "driver again, START live")
         case("START held 0.9 s after all that", None, True)
 
         # direction-key view : a switch in the page, four buttons (前 后 左 右), same vx / wz / deadman as the stick
         def ptr(sel, kind, pid):
-            cdp.ev('document.querySelector(%s).dispatchEvent(new PointerEvent(%s, {bubbles:true, pointerId:%d, isPrimary:true}))'
-                   % (json.dumps(sel), json.dumps(kind), pid))
+            cdp.ev(
+                'document.querySelector(%s).dispatchEvent(new PointerEvent(%s, {bubbles:true, pointerId:%d, '
+                'isPrimary:true}))'
+                % (json.dumps(sel), json.dumps(kind), pid)
+            )
 
         def axes(wait=0.25):
             time.sleep(wait)
             pad.poll()
             return (round(pad.axis(W.AX_VX), 3), round(pad.axis(W.AX_WZ), 3), pad.keys.get(W.KEY_DEADMAN, 0))
-        ok(cdp.ev('S.view') == "stick" and cdp.ev('getComputedStyle(document.getElementById("dpad")).display') == "none",
-           "the stick is the view by default; the direction keys are hidden")
-        cdp.ev('document.querySelector("#viewsw [data-v=dpad]").dispatchEvent(new PointerEvent("pointerdown", {bubbles:true}))')
+
+        ok(
+            cdp.ev('S.view') == "stick"
+            and cdp.ev('getComputedStyle(document.getElementById("dpad")).display') == "none",
+            "the stick is the view by default; the direction keys are hidden",
+        )
+        cdp.ev(
+            'document.querySelector("#viewsw [data-v=dpad]").dispatchEvent(new PointerEvent("pointerdown", '
+            '{bubbles:true}))'
+        )
         time.sleep(0.1)
         ok(cdp.ev('S.view') == "dpad" and cdp.ev('getComputedStyle(document.getElementById("dpad")).display') != "none"
            and cdp.ev('getComputedStyle(document.getElementById("stick")).display') == "none"
@@ -198,9 +226,12 @@ def main():
            "the switch shows the direction keys, hides the stick and remembers the view")
         # hiding the stick once hid the gBody gradient the chick is painted with (it sat in the knob's svg),
         # so the chick lost its yellow body in the direction-key view
-        vis = ('(() => { const g = document.getElementById("gBody"); if (!g || g.closest("#stick, #dpad")) return false;'
-               ' for (let e = g.closest("svg"); e; e = e.parentElement) if (getComputedStyle(e).display === "none") return false;'
-               ' return true; })()')
+        vis = (
+            '(() => { const g = document.getElementById("gBody"); if (!g || g.closest("#stick, #dpad")) return false;'
+            ' for (let e = g.closest("svg"); e; e = e.parentElement) if (getComputedStyle(e).display === "none") '
+            'return false;'
+            ' return true; })()'
+        )
         ok(cdp.ev(vis), "the chick's own colours (gBody gradient) stay shown while the stick is hidden")
         ptr(".dbtn.up", "pointerdown", 11)
         a = axes()
@@ -233,11 +264,19 @@ def main():
         ok(a == (0.0, 0.0, 0), "arrow key let go: zero %s" % (a,))
         ptr(".dbtn.up", "pointerdown", 15)
         time.sleep(0.2)
-        cdp.ev('document.querySelector("#viewsw [data-v=stick]").dispatchEvent(new PointerEvent("pointerdown", {bubbles:true}))')
+        cdp.ev(
+            'document.querySelector("#viewsw [data-v=stick]").dispatchEvent(new PointerEvent("pointerdown", '
+            '{bubbles:true}))'
+        )
         a = axes()
-        ok(a == (0.0, 0.0, 0) and cdp.ev('S.view') == "stick" and cdp.ev('localStorage.getItem("chickpad.view")') == "stick"
-           and cdp.ev('getComputedStyle(document.getElementById("stick")).display') != "none" and cdp.ev(vis),
-           "switching back to the stick lets go of a held button and shows the stick again %s" % (a,))
+        ok(
+            a == (0.0, 0.0, 0)
+            and cdp.ev('S.view') == "stick"
+            and cdp.ev('localStorage.getItem("chickpad.view")') == "stick"
+            and cdp.ev('getComputedStyle(document.getElementById("stick")).display') != "none"
+            and cdp.ev(vis),
+            "switching back to the stick lets go of a held button and shows the stick again %s" % (a,),
+        )
         cdp.ev('localStorage.removeItem("chickpad.view")')
 
         # Stand in for the front's status messages and capture only mode requests.
@@ -266,7 +305,10 @@ def main():
         cdp.ev('$("fastNo").click()')
         ok(cdp.ev('$("fastConfirm").hidden && !sentModes.length'), "cancel retains v9a")
         cdp.ev('pickRL("v13p4"); $("fastYes").click()')
-        ok(cdp.ev("sentModes") == [dict(t="mode", m="v13p4", confirm=True)], "confirm selects the high speed preset once")
+        ok(
+            cdp.ev("sentModes") == [dict(t="mode", m="v13p4", confirm=True)],
+            "confirm selects the high speed preset once",
+        )
         cdp.ev('reportMode("v13p4")')
         time.sleep(0.2)
         ok(cdp.ev('$("rlLabel").textContent.includes("4 m/s")'), "acknowledgement shows the active speed")
@@ -299,7 +341,10 @@ def main():
         for f in FAILS:
             print("  -", f)
         sys.exit(1)
-    print("WEBPAD PAGE OK: in Chrome, a START hold ends with the e-stop (key, button), a lost focus and a lost seat; a plain hold starts")
+    print(
+        "WEBPAD PAGE OK: in Chrome, a START hold ends with the e-stop (key, button), a lost focus and a lost seat; "
+        "a plain hold starts"
+    )
 
 
 if __name__ == "__main__":

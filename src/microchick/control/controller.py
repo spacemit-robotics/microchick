@@ -1,9 +1,11 @@
 """Robot runtime: one IO_HZ (200 Hz) loop - motor commands and their feedback, IMU, gamepad - with the policy every
-POLICY_EVERY ticks (100 Hz, the training rate), a state machine and trips. Hardware-agnostic: src/microchick/control/run.py gives it
+POLICY_EVERY ticks (100 Hz, the training rate), a state machine and trips. Hardware-agnostic:
+src/microchick/control/run.py gives it
 the serial ports, src/microchick/simulation/checks.py the simulator.
 
 States: IDLE (motors off, feedback by refresh) -START-> HOLD (motors on, hips ramp to the stand angle, wheels free;
-the robot is held upright by hand) -START-> RUN (policy; with run.py --rise, START while it lies on its tail = HOLD stands it up by the wheels and goes
+the robot is held upright by hand) -START-> RUN (policy; with run.py --rise, START while it lies on its tail = HOLD
+stands it up by the wheels and goes
 to RUN by itself, config.RISE_*) ; any trip / e-stop / Ctrl-C in HOLD or RUN -> DAMP (hips and
 wheels damped for DAMP_S) -> motors off -> IDLE. Model-frame values everywhere; calib maps them to each motor."""
 import array
@@ -23,22 +25,35 @@ from microchick.policy import spec
 IDLE, HOLD, RUN, DAMP = "IDLE", "HOLD", "RUN", "DAMP"
 CODE = {IDLE: 0, HOLD: 1, RUN: 2, DAMP: 3}
 NAMES = [n for n, _, _ in C.MOTORS]
-COLUMNS = (["t", "state", "late", "pol_ms"] + ["g%d" % i for i in range(3)] + ["w%d" % i for i in range(3)]
-           + ["imu_age", "hip_l", "hip_r", "dhip_l", "dhip_r", "dwhl_l", "dwhl_r"]
-           + ["tau_" + n for n in NAMES] + ["age_" + n for n in NAMES] + ["st_" + n for n in NAMES]
-           + ["tmos_" + n for n in NAMES] + ["trot_" + n for n in NAMES]
-           + ["vx", "wz", "h"] + ["a%d" % i for i in range(4)] + ["hipt_l", "hipt_r", "tauw_l", "tauw_r"]
-           + ["whl_l", "whl_r"]           # wheel angles as the drives report them (rad, forward +, wrap at +-PMAX)
-           + ["dwrep_l", "dwrep_r"]       # wheel speeds as the drives report them; dwhl_* = what the controller uses
-           + ["pos_x", "pos_yaw"]         # position error shown to a policy with position inputs (m, rad; else 0)
-           + ["air"]                      # 1 while the airborne rule holds the wheels (a hop after a thrust)
-           + ["kp_hip", "jump"]           # jump: 1 push, 2 push over, 3 legs up, 4 legs down, 5 soft for the landing, 6 rising, 7 done; kp_hip: stiffness sent to the hip drives (spec.HIP_KP; the kp of a jump's push)
-           + ["acc%d" % i for i in range(3)])     # accelerometer, robot frame (run.py --imu-accel; else NaN): 1 g up at rest, about 0 in free fall
+COLUMNS = (
+    ["t", "state", "late", "pol_ms"]
+    + ["g%d" % i for i in range(3)]
+    + ["w%d" % i for i in range(3)]
+    + ["imu_age", "hip_l", "hip_r", "dhip_l", "dhip_r", "dwhl_l", "dwhl_r"]
+    + ["tau_" + n for n in NAMES]
+    + ["age_" + n for n in NAMES]
+    + ["st_" + n for n in NAMES]
+    + ["tmos_" + n for n in NAMES]
+    + ["trot_" + n for n in NAMES]
+    + ["vx", "wz", "h"]
+    + ["a%d" % i for i in range(4)]
+    + ["hipt_l", "hipt_r", "tauw_l", "tauw_r"]
+    + ["whl_l", "whl_r"]  # wheel angles as the drives report them (rad, forward +, wrap at +-PMAX)
+    + ["dwrep_l", "dwrep_r"]  # wheel speeds as the drives report them; dwhl_* = what the controller uses
+    + ["pos_x", "pos_yaw"]  # position error shown to a policy with position inputs (m, rad; else 0)
+    + ["air"]  # 1 while the airborne rule holds the wheels (a hop after a thrust)
+    + [
+        "kp_hip",
+        "jump",
+    ]  # jump: 1 push, 2 coast, 3 legs up, 4 legs down, 5 soft landing, 6 rising, 7 done
+    + ["acc%d" % i for i in range(3)]
+)  # accelerometer, robot frame (run.py --imu-accel; else NaN): 1 g up at rest, about 0 in free fall
 
 
 class Logger:
     """Rows of float32 (COLUMNS). path None = keep in memory (simulation), else append to a raw .f32 file every
-    flush_rows rows; read back with np.fromfile(path, np.float32).reshape(-1, len(COLUMNS)). For a file each row is turned
+    flush_rows rows; read back with np.fromfile(path, np.float32).reshape(-1, len(COLUMNS)). For a file each row is
+    turned
     into bytes as it comes: 200 rows at once took 4.4 ms on the K1 , most of a tick, and made the next tick late
     once a second (the late wheel angles of the logs)."""
 
@@ -91,7 +106,7 @@ class Controller:
         self.cmd = [0.0, 0.0, spec.H_STAND]
         self.act = [0.0] * 4
         self.hip_t, self.tau = [spec.HIP_STAND] * 2, [0.0, 0.0]
-        self.hip_scale = 1.0                 # RUN: hip target = stand angle + hip_scale * (policy target - stand angle);
+        self.hip_scale = 1.0  # RUN: hip target = stand angle + hip_scale * (policy target - stand angle);
         self.hold_q0 = np.zeros(2)           # 0 = hips locked at the stand angle, the policy drives the wheels only
         self.lqr = None                      # control/lqr.Lqr: RUN = hips locked at the stand angle, LQR on the wheels
         self.n_tick, self.run_tick0 = 0, 0                                         # every tick; the policy is not asked
@@ -110,56 +125,91 @@ class Controller:
         # after a drive the robot stays where it comes to rest (the position reference is put there) instead of rolling
         # back to where the reference stopped; armed by a speed command, used once per stop
         self.stop_anchor, self.stop_arm = True, False
-        self._whl = {n: dict(q=None, stamp=None, k=0, v=0.0, u=0.0, t=None, fresh=False) for n in ("wheel_l", "wheel_r")}   # u: angle, not wrapped
+        self._whl = {
+            n: dict(q=None, stamp=None, k=0, v=0.0, u=0.0, t=None, fresh=False) for n in ("wheel_l", "wheel_r")
+        }  # u: angle, not wrapped
         # policies with position inputs (v7, spec.POS_DIM): position error by the odometry, see spec.pos_step
         self.pos = getattr(policy, "obs_dim", spec.OBS_DIM) == spec.OBS_DIM + spec.POS_DIM
-        self.policy_every = max(1, int(round(C.IO_HZ / getattr(policy, "hz", C.IO_HZ / C.POLICY_EVERY))))   # ticks per policy step
+        self.policy_every = max(
+            1, int(round(C.IO_HZ / getattr(policy, "hz", C.IO_HZ / C.POLICY_EVERY)))
+        )  # ticks per policy step
         self.odo0, self.pos_ref, self.pos_err = [0.0, 0.0], [0.0, 0.0], [0.0, 0.0]
-        self.fric = None                     # (tau, eps, hz): wheel friction compensation under the policy, spec.fric_step
-        self.auto_trim = False               # pitch_trim follows the position error (spec.trim_step); policies with position inputs
+        self.fric = None  # (tau, eps, hz): wheel friction compensation under the policy, spec.fric_step
+        self.auto_trim = False  # pitch_trim follows the position error (spec.trim_step); policies with position inputs
         # run.py --vx-lim / --vx-acc / --a-lat: full stick forward / backward (m/s), the command's ramp (m/s2), and
-        # |turn command| <= a_lat / |speed command| (m/s2 sideways; 0 = no limit) - as src/microchick/simulation/env.py CHICK_A_LAT
+        # |turn command| <= a_lat / |speed command| (m/s2 sideways; 0 = no limit) - as
+        # src/microchick/simulation/env.py CHICK_A_LAT
         self.vx_lim, self.vx_back, self.vx_acc, self.a_lat = C.VX_LIM, C.VX_LIM, C.VX_ACC, 0.0
         self.vx_brake = None                 # run.py --vx-brake: the ramp towards standstill, None = vx_acc both ways
         self.vx_expo = 0.0                               # the stick's speed part: (1 - e) x + e x^3 (0 = linear)
-        self.cmd_ref, self.cmd_moved = 0.0, -1e9          # the speed command when it last moved by JKEY_DV, and when
-        self.v_hist, self.pitch_off = collections.deque(maxlen=int(round(C.JKEY_VSTEADY * C.IO_HZ))), 0.0   # the measured speed (jkey_speed) of the last JKEY_VSTEADY; pitch - its low-pass
-        self.vx_goal, self.jkey_vx0 = 0.0, 0.0            # the speed the stick asks for (before a jump's limit), and what it asked when the jump key was pressed
-        self.s_last = None                                # this tick's sense(), for the page's status: a second sense() in a tick counts as a tick in wheel_speed
-        self.jkey_vmax = C.JKEY_V_MAX                     # run.py --jump-vmax: key jumps up to this speed command forward (backward: JKEY_V_MAX)
-        self.v_amax, self.vf = 0.0, 0.0      # speed follower on the wheel speeds shown to the policy (spec.vfollow_step_1); 0 = off
-        self.yaw_hold, self.yaw_hold_max = 0.0, C.YAW_HOLD_MAX   # run.py --yaw-hold: turn command per rad of heading off (1/s), its limit
-        self.heading, self.yaw_ref = 0.0, None   # yaw integrated from the gyro in RUN, and the heading the straight stick holds
+        self.cmd_ref, self.cmd_moved = 0.0, -1e9  # the speed command when it last moved by JKEY_DV, and when
+        # the measured speed (jkey_speed) of the last JKEY_VSTEADY; pitch - its low-pass
+        self.v_hist, self.pitch_off = collections.deque(maxlen=int(round(C.JKEY_VSTEADY * C.IO_HZ))), 0.0
+        # the speed the stick asks for (before a jump's limit), and what it asked when the jump key was pressed
+        self.vx_goal, self.jkey_vx0 = 0.0, 0.0
+        self.s_last = None  # Cache sense() for telemetry. Calling it twice would advance wheel_speed twice.
+        # run.py --jump-vmax: key jumps up to this speed command forward (backward: JKEY_V_MAX)
+        self.jkey_vmax = C.JKEY_V_MAX
+        # speed follower on the wheel speeds shown to the policy (spec.vfollow_step_1); 0 = off
+        self.v_amax, self.vf = 0.0, 0.0
+        # run.py --yaw-hold: turn command per rad of heading off (1/s), its limit
+        self.yaw_hold, self.yaw_hold_max = 0.0, C.YAW_HOLD_MAX
+        # yaw integrated from the gyro in RUN, and the heading the straight stick holds
+        self.heading, self.yaw_ref = 0.0, None
         self.fric_uf, self.tau_sent = 0.0, [0.0, 0.0]
         self.h_goal = spec.H_STAND           # height asked by the buttons; cmd[2] follows it at C.H_RATE
-        self.thrust = None                   # hip thrust plan (run.py --hip-thrust): speeds (m/s), one cycle each
-        self.thrust_i, self.h_rate, self.hip_ff = -1, C.H_RATE, [0.0, 0.0]   # cycle, rate of cmd[2] now, hip speed sent (rad/s)
-        self.hip_tab, self.thrust_until, self.h_prev = None, -1.0, spec.H_STAND  # height -> hip angle; hips on the table until
-        self.air, self.air_on, self.air_until, self.air_n, self.air_t0, self.air_rel = False, True, -1.0, 0, 0.0, [0.0, 0.0]
-        self.acc_on = False               # run.py --imu-accel: the IMU also sends its accelerometer, logged only (set before startup)
-        self.jump, self.jump_ph, self.jump_t0, self.jump_kp = False, 0, 0.0, 0.0   # --jump: the plan's values are push kp; 1 = pushing
-        self.hip_kp, self.hip_kd = spec.HIP_KP, spec.HIP_KV                        # as sent to the hip drives this tick
-        self.jump_t1, self.jump_t2, self.jump_T = 0.0, 0.0, 0.0     # take-off (flag), end of the push, expected time in the air
-        self.jump_t5, self.jump_sunk = 0.0, False                   # legs down for the landing since; hips have given way
+        self.thrust = None  # hip thrust plan (run.py --hip-thrust): speeds (m/s), one cycle each
+        # cycle, rate of cmd[2] now, hip speed sent (rad/s)
+        self.thrust_i, self.h_rate, self.hip_ff = -1, C.H_RATE, [0.0, 0.0]
+        # height -> hip angle; hips on the table until
+        self.hip_tab, self.thrust_until, self.h_prev = None, -1.0, spec.H_STAND
+        self.air, self.air_on, self.air_until, self.air_n, self.air_t0, self.air_rel = (
+            False,
+            True,
+            -1.0,
+            0,
+            0.0,
+            [0.0, 0.0],
+        )
+        self.acc_on = False
+        # --jump: the plan's values are push kp; 1 = pushing
+        self.jump, self.jump_ph, self.jump_t0, self.jump_kp = False, 0, 0.0, 0.0
+        self.hip_kp, self.hip_kd = spec.HIP_KP, spec.HIP_KV  # as sent to the hip drives this tick
+        # take-off (flag), end of the push, expected time in the air
+        self.jump_t1, self.jump_t2, self.jump_T = 0.0, 0.0, 0.0
+        self.jump_t5, self.jump_sunk = 0.0, False  # legs down for the landing since; hips have given way
         self.jump_dn = [False, False]                               # legs down for the landing: this leg has come down
-        self.jump_turn = 0.0                                        # legs go up for this long after take-off
-        self.jump_t4, self.jump_tl = 0.0, 0.0                       # legs on their way down since; last tick in the air with them down
-        self.push_tau = 0.0               # N m on each wheel during this jump's push (push_torque)
-        self.jump_vx, self.plan_vx = None, 0.0                      # forward speed per jump of the plan; what the plan asks now
-        self.air_wref, self.dw_avg = [0.0, 0.0], [0.0, 0.0]         # wheel speeds held in the air; low-passed wheel speeds
-        self.pitch_lp, self.air_pitch0 = None, 0.0                  # low-passed pitch on the ground (rad); the pitch a jump's flight holds
-        self.air_fwd = False                                        # this jump left the ground driving: the wheels keep their speed in the air (no pitch hold)
-        self.jkey_kp, self.jkey_ph, self.jkey_t = None, 0, 0.0      # run.py --jump-key: push kp of the pad's jump key (None = no key); 1 going down / waiting low, 2 jumping; pressed at
-        self.jkey_low, self.jkey_back = None, spec.H_STAND          # the height command is low since; the height to go back to after the jump
-        self.air_rate = []                                          # the last pitch rates of that flight (rad/s)
-        self.fric_w, self.fric_m = None, [0.0, 0.0]      # (w0, w1): sign of the wheel speed while a wheel turns (spec.fric_turn)
-        self.rise_on = False              # run.py --rise: START while lying on the tail = stand up (config.RISE_*)
-        self.rise_ph, self.rise_th0, self.rise_q, self.rise_up = 0, 0.0, [0.0, 0.0], False   # 1 coming up, 2 braking; pitch / hips it lay at; has come up RISE_LIFT_DEG
-        self.rise_go = None               # the wheels work since
-        self.rise_bud, self.rise_cap, self.rise_dw, self.rise_hold, self.rise_u, self.rise_n = 0.0, 0.0, 0.0, -1.0, 0.0, 0   # torque budget / its ceiling, last wheel speed, budget frozen until, last torque, grip losses
-        self.damp_coast = False           # this DAMP leaves the wheels free
-        self.t_estop = -1e9               # the last e-stop press (any state): START is ignored for ESTOP_LOCK_S after it
-        self.rise_low, self.rise_sync = False, -1.0     # grip lost: torque at RISE_TAU_MIN until rise_hold; no grip check until
+        self.jump_turn = 0.0  # legs go up for this long after take-off
+        self.jump_t4, self.jump_tl = 0.0, 0.0  # legs on their way down since; last tick in the air with them down
+        self.push_tau = 0.0  # N m on each wheel during this jump's push (push_torque)
+        self.jump_vx, self.plan_vx = None, 0.0  # forward speed per jump of the plan; what the plan asks now
+        self.air_wref, self.dw_avg = [0.0, 0.0], [0.0, 0.0]  # wheel speeds held in the air; low-passed wheel speeds
+        # low-passed pitch on the ground (rad); the pitch a jump's flight holds
+        self.pitch_lp, self.air_pitch0 = None, 0.0
+        self.air_fwd = False
+        # Jump key: push gain (None disables the key), phase (1 lowering, 2 jumping), press time.
+        self.jkey_kp, self.jkey_ph, self.jkey_t = None, 0, 0.0
+        # the height command is low since; the height to go back to after the jump
+        self.jkey_low, self.jkey_back = None, spec.H_STAND
+        self.air_rate = []  # the last pitch rates of that flight (rad/s)
+        # (w0, w1): sign of the wheel speed while a wheel turns (spec.fric_turn)
+        self.fric_w, self.fric_m = None, [0.0, 0.0]
+        self.rise_on = False  # run.py --rise: START while lying on the tail = stand up (config.RISE_*)
+        # 1 coming up, 2 braking; pitch / hips it lay at; has come up RISE_LIFT_DEG
+        self.rise_ph, self.rise_th0, self.rise_q, self.rise_up = 0, 0.0, [0.0, 0.0], False
+        self.rise_go = None  # the wheels work since
+        self.rise_bud, self.rise_cap, self.rise_dw, self.rise_hold, self.rise_u, self.rise_n = (
+            0.0,
+            0.0,
+            0.0,
+            -1.0,
+            0.0,
+            0,
+        )  # torque budget / its ceiling, last wheel speed, budget frozen until, last torque, grip losses
+        self.damp_coast = False  # this DAMP leaves the wheels free
+        self.t_estop = -1e9  # the last e-stop press (any state): START is ignored for ESTOP_LOCK_S after it
+        # grip lost: torque at RISE_TAU_MIN until rise_hold; no grip check until
+        self.rise_low, self.rise_sync = False, -1.0
         self.rise_t2 = 0.0                # braking since
         self.rise_sn = 0                  # ticks in a row with the wheels ahead of the robot
         self.rise_t0 = 0.0                # first torque of this stand-up, N m per wheel
@@ -227,7 +277,8 @@ class Controller:
 
     # ------------------------------------------------------------ sensing
     def sense(self, now):
-        """Plain floats / lists (numpy per-call overhead is most of the tick on the K1). ONCE per tick: wheel_speed counts
+        """Plain floats / lists (numpy per-call overhead is most of the tick on the K1). ONCE per tick: wheel_speed
+        counts
         its calls as ticks (a second call halves the next wheel speed) - anything else reads self.s_last."""
         s = {}
         smp = self.imu.sample()
@@ -333,7 +384,9 @@ class Controller:
         if s["g"] is None or s["imu_age"] > C.IDLE_STALE_S:
             out.append("no IMU data")
         elif s["tilt"] > C.START_TILT_MAX_DEG and not (self.state == IDLE and self.rise_pose(s)):
-            out.append("tilt %.0f deg > %.0f: hold the robot upright%s" % (s["tilt"], C.START_TILT_MAX_DEG, self.rise_why(s)))
+            out.append(
+                "tilt %.0f deg > %.0f: hold the robot upright%s" % (s["tilt"], C.START_TILT_MAX_DEG, self.rise_why(s))
+            )
         for n in NAMES:
             m = self.mot[n]
             stale = C.IDLE_STALE_S if self.state == IDLE else C.FB_STALE_S
@@ -345,7 +398,9 @@ class Controller:
                 out.append("%s hot (%d / %d C)" % (n, m.t_mos, m.t_rotor))
         lo, hi = spec.HIP_LO - C.START_HIP_SLACK, spec.HIP_HI + C.START_HIP_SLACK
         if min(s["hip"]) < lo or max(s["hip"]) > hi:
-            out.append("hip angles %s outside %.2f..%.2f: hip_zero / signs in calib.json?" % (np.round(s["hip"], 2), lo, hi))
+            out.append(
+                "hip angles %s outside %.2f..%.2f: hip_zero / signs in calib.json?" % (np.round(s["hip"], 2), lo, hi)
+            )
         if self.pad.lost:
             out.append("gamepad lost")
         return out
@@ -356,15 +411,29 @@ class Controller:
             return False
         pitch = math.degrees(math.atan2(s["g"][0], -s["g"][2]))
         roll = math.degrees(math.asin(max(-1.0, min(1.0, s["g"][1]))))
-        return (C.RISE_PITCH_LO <= pitch <= C.RISE_PITCH_HI and abs(roll) <= C.RISE_ROLL_MAX and min(s["hip"]) >= C.RISE_HIP_MIN
-                and max(abs(x) for x in s["w"]) <= math.radians(C.RISE_GYRO_MAX))
+        return (
+            C.RISE_PITCH_LO <= pitch <= C.RISE_PITCH_HI
+            and abs(roll) <= C.RISE_ROLL_MAX
+            and min(s["hip"]) >= C.RISE_HIP_MIN
+            and max(abs(x) for x in s["w"]) <= math.radians(C.RISE_GYRO_MAX)
+        )
 
     def rise_why(self, s):
         if not self.rise_on or s["g"] is None:
             return ""
-        return " (no stand-up: pitch %+.0f deg, roll %+.0f, hips %s - it starts from pitch %.0f..%.0f, roll within %.0f, hips above %.1f, lying still)" % (
-            math.degrees(math.atan2(s["g"][0], -s["g"][2])), math.degrees(math.asin(max(-1.0, min(1.0, s["g"][1])))), np.round(s["hip"], 2),
-            C.RISE_PITCH_LO, C.RISE_PITCH_HI, C.RISE_ROLL_MAX, C.RISE_HIP_MIN)
+        return (
+            " (no stand-up: pitch %+.0f deg, roll %+.0f, hips %s - it starts from pitch %.0f..%.0f, "
+            "roll within %.0f, hips above %.1f, lying still)"
+            % (
+                math.degrees(math.atan2(s["g"][0], -s["g"][2])),
+                math.degrees(math.asin(max(-1.0, min(1.0, s["g"][1])))),
+                np.round(s["hip"], 2),
+                C.RISE_PITCH_LO,
+                C.RISE_PITCH_HI,
+                C.RISE_ROLL_MAX,
+                C.RISE_HIP_MIN,
+            )
+        )
 
     def rise_step(self, s, now):
         """One tick of the stand-up (HOLD with rise_ph): -> wheel torques. Ends by itself: RUN, or a trip."""
@@ -375,10 +444,20 @@ class Controller:
         v = C.WHEEL_R * (dwm + w)
         if self.rise_go is None:
             self.rise_go = now
-            # the first torque: what holds the body where it leans (weight x wheel radius x tan of the angle to the balance pitch),
-            # no more than RISE_TAU0 - a start above it breaks the grip at once when it leans only a little (prop at 15 deg)
+            # the first torque: what holds the body where it leans (weight x wheel radius x tan of the angle to the
+            # balance pitch),
+            # no more than RISE_TAU0 - a start above it breaks the grip at once when it leans only a little (prop
+            # at 15 deg)
             self.rise_t0 = max(min(C.RISE_TAU0, C.RISE_TAU_HOLD * math.tan(max(bal - th, 0.0))), C.RISE_TAU_MIN)
-            self.rise_bud, self.rise_cap, self.rise_dw, self.rise_hold, self.rise_u, self.rise_n, self.rise_low = self.rise_t0, C.RISE_TAU_MAX, v + C.RISE_L * w * math.cos(th - bal), -1.0, 0.0, 0, False
+            self.rise_bud, self.rise_cap, self.rise_dw, self.rise_hold, self.rise_u, self.rise_n, self.rise_low = (
+                self.rise_t0,
+                C.RISE_TAU_MAX,
+                v + C.RISE_L * w * math.cos(th - bal),
+                -1.0,
+                0.0,
+                0,
+                False,
+            )
             self.rise_sn = 0
             self.rise_sync, self.rise_t2 = -1.0, now
         t = now - self.rise_go
@@ -388,9 +467,19 @@ class Controller:
         if max(abs(s["dwhl"][0]), abs(s["dwhl"][1])) > C.RISE_W_TRIP:
             why = "wheels at %.0f rad/s" % dwm
         elif not self.rise_up and (t >= C.RISE_LIFT_S or th < self.rise_th0 - math.radians(C.RISE_BACK_DEG)):
-            why = "still down after %.2f s (pitch %+.0f deg, wheels %.0f rad/s, %d grip losses)" % (t, math.degrees(th), dwm, self.rise_n)
+            why = "still down after %.2f s (pitch %+.0f deg, wheels %.0f rad/s, %d grip losses)" % (
+                t,
+                math.degrees(th),
+                dwm,
+                self.rise_n,
+            )
         elif th < self.rise_th0 - math.radians(C.RISE_BACK_DEG):
-            why = "fell back after %.2f s (pitch %+.0f deg, wheels %.0f rad/s, %d grip losses)" % (t, math.degrees(th), dwm, self.rise_n)
+            why = "fell back after %.2f s (pitch %+.0f deg, wheels %.0f rad/s, %d grip losses)" % (
+                t,
+                math.degrees(th),
+                dwm,
+                self.rise_n,
+            )
         elif t > C.RISE_MAX_S:
             why = "not standing after %.1f s (pitch %+.0f deg, %.2f m/s)" % (t, math.degrees(th), v)
         if why:
@@ -398,29 +487,45 @@ class Controller:
             self.trip("stand-up: " + why)
             return [0.0, 0.0]
         if self.rise_ph == 1:
-            # the falling-over part of the motion is pitch + rate x RISE_TD (TD = the pendulum's own time, sqrt(l / g)): the
-            # wheels push until that is zero - from there the body coasts up to the balance pitch and arrives without speed
+            # the falling-over part of the motion is pitch + rate x RISE_TD (TD = the pendulum's own time, sqrt(l /
+            # g)): the
+            # wheels push until that is zero - from there the body coasts up to the balance pitch and arrives
+            # without speed
             u = C.RISE_KP * ((th - bal) + C.RISE_TD * w)
             if th >= bal - math.radians(C.RISE_NEAR_DEG):
                 self.rise_ph, self.rise_t2 = 2, now
-                self.note("stand-up: up after %.0f ms (pitch %+.0f deg, %+.0f deg/s, %.2f m/s, %d grip losses), braking" % (
-                    1000 * t, math.degrees(th), math.degrees(w), v, self.rise_n))
+                self.note(
+                    "stand-up: up after %.0f ms (pitch %+.0f deg, %+.0f deg/s, %.2f m/s, %d grip losses), braking"
+                    % (1000 * t, math.degrees(th), math.degrees(w), v, self.rise_n)
+                )
         if self.rise_ph == 2:
-            x = min(1.0, (now - self.rise_t2) / C.RISE_KV_S)        # the speed term (= lean forward and brake) comes in over this time
+            x = min(
+                1.0, (now - self.rise_t2) / C.RISE_KV_S
+            )  # the speed term (= lean forward and brake) comes in over this time
             u = C.RISE_KP * (th - bal) + C.RISE_KD2 * w + x * C.RISE_KV * min(max(v, -C.RISE_VCLIP), C.RISE_VCLIP)
-            if (now - self.t_state >= C.RISE_HIP_S and abs(th - bal) < math.radians(C.RISE_HAND_DEG) and abs(w) < math.radians(C.RISE_HAND_RATE)
-                    and abs(v) < C.RISE_HAND_V and abs(self.rise_dw) < C.RISE_HAND_V and not self.rise_low
-                    and now - self.rise_t2 >= C.RISE_KV_S):     # rise_dw: braking wheels that slide show less speed than the robot has
+            if (
+                now - self.t_state >= C.RISE_HIP_S
+                and abs(th - bal) < math.radians(C.RISE_HAND_DEG)
+                and abs(w) < math.radians(C.RISE_HAND_RATE)
+                and abs(v) < C.RISE_HAND_V
+                and abs(self.rise_dw) < C.RISE_HAND_V
+                and not self.rise_low
+                and now - self.rise_t2 >= C.RISE_KV_S
+            ):  # rise_dw: braking wheels that slide show less speed than the robot has
                 self.note("stand-up: the policy takes over after %.0f ms (pitch %+.0f deg, %+.0f deg/s, %.2f m/s)" % (
                     1000 * t, math.degrees(th), math.degrees(w), v))
                 self.enter_run(s, now)
-                self.cmd[2] = self.h_prev = spec.H_MIN           # the folded legs' height; the height command goes to the stand height at H_RATE
+                # the folded legs' height; the height command goes to the stand height at H_RATE
+                self.cmd[2] = self.h_prev = spec.H_MIN
                 self.rise_ph = 0
-        # grip: the budget of the wheel torque. rise_dw = the robot's speed over the floor as the wheels can have given it:
+        # grip: the budget of the wheel torque. rise_dw = the robot's speed over the floor as the wheels can have
+        # given it:
         # it follows the speed the wheels show (as if they rolled) no faster than RISE_A_MAX; wheels ahead of it in the
         # direction of their torque by RISE_SLIP = they have broken away
-        vc = v + C.RISE_L * w * math.cos(th - bal)      # speed of the centre of mass: the floor's force moves that, not the axle
-        if u * self.rise_u < 0:                   # the torque turns round: wheels that were ahead of the floor fall back to it at
+        vc = v + C.RISE_L * w * math.cos(
+            th - bal
+        )  # speed of the centre of mass: the floor's force moves that, not the axle
+        if u * self.rise_u < 0:  # the torque turns round: wheels that were ahead of the floor fall back to it at
             self.rise_sync = now + C.RISE_SYNC_S  # once, which is no loss of grip - follow them for a moment
         if now < self.rise_sync:
             self.rise_dw, self.rise_low = vc, False
@@ -436,7 +541,8 @@ class Controller:
             self.rise_cap = max(C.RISE_SPIN_CUT * abs(self.rise_u), self.rise_t0)
             self.rise_low, self.rise_hold = True, now + C.RISE_SPIN_HOLD
         elif self.rise_low and (slip < 0.5 * C.RISE_SLIP or now >= self.rise_hold):
-            self.rise_low, self.rise_bud = False, self.rise_cap      # the floor has the wheels again: back to just under the torque that broke them
+            # the floor has the wheels again: back to just under the torque that broke them
+            self.rise_low, self.rise_bud = False, self.rise_cap
         elif not self.rise_low:
             self.rise_cap = min(self.rise_cap + C.RISE_CAP_UP * dt, C.RISE_TAU_MAX)
             self.rise_bud = min(self.rise_bud + C.RISE_TAU_UP * dt, self.rise_cap)
@@ -460,7 +566,7 @@ class Controller:
     # ------------------------------------------------------------ transitions
     def trip(self, why):
         if self.rise_ph:
-            self.damp_coast = True               # any trip during the stand-up: the wheels coast (braking them pushes the body over)
+            self.damp_coast = True  # any trip during the stand-up: the wheels coast (braking them pushes the body over)
         self.rise_ph = 0
         self.trips.append((self.clock(), why))
         self.set_state(DAMP, why)
@@ -485,11 +591,19 @@ class Controller:
             self.rise_ph = 1 if self.rise_pose(s) else 0
             self.damp_coast = False
             if self.rise_ph:
-                self.rise_th0, self.rise_q, self.rise_up, self.rise_go = math.atan2(s["g"][0], -s["g"][2]), list(s["hip"]), False, None
+                self.rise_th0, self.rise_q, self.rise_up, self.rise_go = (
+                    math.atan2(s["g"][0], -s["g"][2]),
+                    list(s["hip"]),
+                    False,
+                    None,
+                )
             for n in NAMES:
                 self.bus.enable(self.mot[n])
             if self.rise_ph:
-                self.set_state(HOLD, "STAND-UP from pitch %+.0f deg: motors on, the wheels drive backward" % math.degrees(self.rise_th0))
+                self.set_state(
+                    HOLD,
+                    "STAND-UP from pitch %+.0f deg: motors on, the wheels drive backward" % math.degrees(self.rise_th0),
+                )
             else:
                 self.set_state(HOLD, "motors on, hips to the stand angle in %.1f s" % C.HOLD_RAMP_S)
         elif self.state == HOLD and self.rise_ph:
@@ -630,27 +744,38 @@ class Controller:
         return v > self.jkey_vmax + over or v < -C.JKEY_V_MAX - C.JKEY_V_SLACK
 
     def v_span(self):
-        """How much the measured speed moved within the last JKEY_VSTEADY (max - min, m/s); inf before that long in RUN."""
+        """How much the measured speed moved within the last JKEY_VSTEADY (max - min, m/s); inf before that long in
+        RUN."""
         h = self.v_hist
         return max(h) - min(h) if len(h) == h.maxlen else math.inf
 
     def jump_under_way(self, now):
-        """A key jump from the press to the end of the hold after its landing: the stick drives no faster than JKEY_V_MAX."""
-        return self.jkey_kp is not None and bool(self.jkey_ph or self.jump_ph or self.air or now < self.thrust_until or now < self.air_until)
+        """A key jump from the press to the end of the hold after its landing: the stick drives no faster than
+        JKEY_V_MAX."""
+        return self.jkey_kp is not None and bool(
+            self.jkey_ph or self.jump_ph or self.air or now < self.thrust_until or now < self.air_until
+        )
 
     def key_jump(self, now):
         """A key jump under way (drive_command, every tick): 1 = going down / waiting low, 2 = the jump itself."""
         if self.jkey_ph == 1:
             if self.jkey_low is None and self.cmd[2] <= C.H_LO + 1e-9:
                 self.jkey_low = now
-            if getattr(self.pad, "stale", False) or self.pad.lost:      # nobody at the stick (it stopped, then jumped on its own)
+            if (
+                getattr(self.pad, "stale", False) or self.pad.lost
+            ):  # nobody at the stick (it stopped, then jumped on its own)
                 self.h_goal, self.h_rate, self.jkey_ph = self.jkey_back, C.H_RATE, 0
                 self.note("jump key: given up, no data from the pad (press it again)")
-            elif self.jkey_fast(self.jkey_speed(), True):               # e.g. pushed, or still rolling out of a fast run
+            elif self.jkey_fast(self.jkey_speed(), True):  # e.g. pushed, or still rolling out of a fast run
                 self.h_goal, self.h_rate, self.jkey_ph = self.jkey_back, C.H_RATE, 0
                 self.note("jump key: given up, rolling at %.2f m/s" % self.jkey_speed())
-            elif (self.jkey_low is not None and now - self.jkey_low >= C.JKEY_SETTLE and now - self.cmd_moved >= C.JKEY_STEADY
-                  and not self.jkey_fast(self.jkey_speed()) and (self.jkey_vmax <= C.JKEY_V_MAX or self.v_span() <= C.JKEY_DVM)):
+            elif (
+                self.jkey_low is not None
+                and now - self.jkey_low >= C.JKEY_SETTLE
+                and now - self.cmd_moved >= C.JKEY_STEADY
+                and not self.jkey_fast(self.jkey_speed())
+                and (self.jkey_vmax <= C.JKEY_V_MAX or self.v_span() <= C.JKEY_DVM)
+            ):
                 w = self.dw_avg
                 self.air_wref = list(w)
                 self.air_pitch0, self.air_rate = self.pitch_lp if self.pitch_lp is not None else 0.0, []
@@ -660,15 +785,35 @@ class Controller:
                 self.push_tau = self.push_torque(self.jump_kp)
                 self.thrust_until = self.air_until = now + C.JUMP_HOLD
                 self.jkey_ph = 2
-                self.note("jump key: push to %.3f m, hip kp %g, wheels at %+.1f / %+.1f rad/s (%s); speed within %.2f m/s over %.1f s, pitch %+.1f deg off its mean" % (
-                    C.H_HI, self.jkey_kp, w[0], w[1], "driving" if self.air_fwd else "standing", self.v_span(), C.JKEY_VSTEADY, math.degrees(self.pitch_off)))
-            elif now - self.jkey_t > C.JKEY_MAX:        # the command is at H_LO after (H_HI - H_LO) / H_RATE = 2.5 s at most
+                self.note(
+                    "jump key: push to %.3f m, hip kp %g, wheels at %+.1f / %+.1f rad/s (%s); "
+                    "speed within %.2f m/s over %.1f s, pitch %+.1f deg off its mean"
+                    % (
+                        C.H_HI,
+                        self.jkey_kp,
+                        w[0],
+                        w[1],
+                        "driving" if self.air_fwd else "standing",
+                        self.v_span(),
+                        C.JKEY_VSTEADY,
+                        math.degrees(self.pitch_off),
+                    )
+                )
+            elif now - self.jkey_t > C.JKEY_MAX:  # the command is at H_LO after (H_HI - H_LO) / H_RATE = 2.5 s at most
                 self.h_goal, self.h_rate, self.jkey_ph = self.jkey_back, C.H_RATE, 0
-                self.note("jump key: given up, %s" % ("the height command did not get down" if self.jkey_low is None else
-                                                      "the stick did not hold still" if now - self.cmd_moved < C.JKEY_STEADY else "the robot's speed did not settle"))
+                self.note(
+                    "jump key: given up, %s"
+                    % (
+                        "the height command did not get down"
+                        if self.jkey_low is None
+                        else "the stick did not hold still"
+                        if now - self.cmd_moved < C.JKEY_STEADY
+                        else "the robot's speed did not settle"
+                    )
+                )
         elif self.jkey_ph == 2:
             if self.jump_ph in (1, 2) and self.h_rate == C.JUMP_H_RATE and self.cmd[2] >= C.H_HI - 1e-9:
-                self.h_rate = C.H_RATE                  # as thrust_plan does: the command is up, the push goes on by the drives
+                self.h_rate = C.H_RATE  # as thrust_plan does: the command is up, the push goes on by the drives
             if self.jump_ph in (0, 7):                  # landed and up again, no take-off, or the hold has run out
                 self.jkey_ph, self.h_goal, self.h_rate = 0, self.jkey_back, C.H_RATE
                 self.note("jump key: over, height %.3f m" % self.h_goal)
@@ -691,7 +836,11 @@ class Controller:
         load = each[0] + each[1]
         if not self.air:
             # Ignore low load while torque is still building at the start of a push.
-            if load < C.AIR_LOAD_OFF and now < self.air_until and not (self.jump_ph == 1 and now - self.jump_t0 < C.JUMP_PUSH_MIN):
+            if (
+                load < C.AIR_LOAD_OFF
+                and now < self.air_until
+                and not (self.jump_ph == 1 and now - self.jump_t0 < C.JUMP_PUSH_MIN)
+            ):
                 self.air, self.air_t0, self.air_n = True, now, 0
                 if self.pos:
                     od = spec.odometry_1(s["whlu"], s["g"])
@@ -709,22 +858,47 @@ class Controller:
             self.air_n = self.air_n + 1 if carried and not moving else 0
             if self.air_n >= C.AIR_ON_TICKS or now >= self.air_until or (self.jump_ph == 5 and self.jump_sunk):
                 self.air = False
-                if self.jump_ph >= 5:            # a jump has landed: the wheels stay with the balance, whatever the legs' rebound does
+                if (
+                    self.jump_ph >= 5
+                ):  # a jump has landed: the wheels stay with the balance, whatever the legs' rebound does
                     self.air_until = -1.0
-                if self.pos:             # what the wheels turned in the air is not distance: the odometry goes on from take-off
+                if self.pos:  # what the wheels turned in the air is not distance: the odometry goes on from take-off
                     od = spec.odometry_1(s["whlu"], s["g"])
                     self.odo0 = [od[0] - self.air_rel[0], od[1] - self.air_rel[1]]
-                self.note("landed after %.0f ms%s" % (1000 * (now - self.air_t0), "" if self.air_n >= C.AIR_ON_TICKS else
-                                                     " (legs pushed in)" if self.jump_ph == 5 and self.jump_sunk else " (window over)"))
-        if self.air and self.jump_ph in (3, 4, 5) and C.AIR_PITCH_KP and self.pitch_lp is not None and s["g"] is not None and (C.AIR_PITCH_FWD or not self.air_fwd):
+                self.note(
+                    "landed after %.0f ms%s"
+                    % (
+                        1000 * (now - self.air_t0),
+                        ""
+                        if self.air_n >= C.AIR_ON_TICKS
+                        else " (legs pushed in)"
+                        if self.jump_ph == 5 and self.jump_sunk
+                        else " (window over)",
+                    )
+                )
+        if (
+            self.air
+            and self.jump_ph in (3, 4, 5)
+            and C.AIR_PITCH_KP
+            and self.pitch_lp is not None
+            and s["g"] is not None
+            and (C.AIR_PITCH_FWD or not self.air_fwd)
+        ):
             if C.AIR_SPIN_T and now >= self.jump_t1 + self.jump_T - C.AIR_SPIN_T:
-                # the end of the flight: what the hold put into the wheels would meet the ground as a kick (and as a turn
-                # when one wheel lands first), so they go back to the ground's speed; the body turns again for this short time
-                return [min(max(C.AIR_SPIN_KD * (r - w), -C.AIR_SPIN_TAU), C.AIR_SPIN_TAU) for r, w in zip(self.air_wref, s["dwhl"])]
+                # the end of the flight: what the hold put into the wheels would meet the ground as a kick (and as
+                # a turn
+                # when one wheel lands first), so they go back to the ground's speed; the body turns again for this
+                # short time
+                return [
+                    min(max(C.AIR_SPIN_KD * (r - w), -C.AIR_SPIN_TAU), C.AIR_SPIN_TAU)
+                    for r, w in zip(self.air_wref, s["dwhl"])
+                ]
             # In flight the free wheels act as reaction wheels. Accelerating
             # them forward pitches the body back towards the take-off angle.
             self.air_rate = (self.air_rate + [s["w"][1]])[-C.AIR_PITCH_AVG:]
-            u = C.AIR_PITCH_KP * (math.atan2(s["g"][0], -s["g"][2]) - self.air_pitch0) + C.AIR_PITCH_KD * sum(self.air_rate) / len(self.air_rate)
+            u = C.AIR_PITCH_KP * (math.atan2(s["g"][0], -s["g"][2]) - self.air_pitch0) + C.AIR_PITCH_KD * sum(
+                self.air_rate
+            ) / len(self.air_rate)
             u = min(max(u, -C.AIR_PITCH_TAU), C.AIR_PITCH_TAU)
             return [0.0 if w * u > 0 and abs(w) > C.AIR_PITCH_W else u for w in s["dwhl"]]
         if self.air:
@@ -734,7 +908,8 @@ class Controller:
         return tw
 
     def jump_flight(self, now, s):
-        """After the push of a jump: legs up while the robot rises, down again for the landing (the height command moves,
+        """After the push of a jump: legs up while the robot rises, down again for the landing (the height command
+        moves,
         the hips follow its table with the speed sent along). Timed by the flight expected from the hip speed at the
         push's end; the airborne flag (one tick old here) starts it."""
         if self.jump_ph == 2:
@@ -758,7 +933,13 @@ class Controller:
         elif self.jump_ph == 3 and now - self.jump_t1 >= self.jump_turn:
             self.jump_ph, self.h_goal, self.jump_t4 = 4, C.JUMP_LAND_H, now
         elif self.jump_ph == 4 and (abs(self.cmd[2] - self.h_goal) < 1e-9 or now - self.jump_t4 > C.JUMP_DOWN_MAX):
-            self.jump_ph, self.h_rate, self.jump_t5, self.jump_sunk, self.jump_dn = 5, C.H_RATE, now, False, [False, False]
+            self.jump_ph, self.h_rate, self.jump_t5, self.jump_sunk, self.jump_dn = (
+                5,
+                C.H_RATE,
+                now,
+                False,
+                [False, False],
+            )
         elif self.jump_ph == 5:
             # soft legs (tick()): the landing pushes them up. When that stops, the height command starts from where the
             # robot is and goes back to the stand height with the normal stiffness
@@ -769,8 +950,12 @@ class Controller:
                 if (s["dhip"][i] < -C.JUMP_DOWN_W or s["hip"][i] - self.hip_of(self.cmd[2]) < C.JUMP_NEAR
                         or now - self.jump_t5 > C.JUMP_TURN_MAX):
                     self.jump_dn[i] = True
-            if (now - self.jump_t5 >= C.JUMP_SETTLE and all(self.jump_dn) and hip - self.hip_of(self.cmd[2]) > C.JUMP_SINK
-                    and s["dhip"][0] + s["dhip"][1] > 2.0):
+            if (
+                now - self.jump_t5 >= C.JUMP_SETTLE
+                and all(self.jump_dn)
+                and hip - self.hip_of(self.cmd[2]) > C.JUMP_SINK
+                and s["dhip"][0] + s["dhip"][1] > 2.0
+            ):
                 self.jump_sunk = True
             if (self.jump_sunk and s["dhip"][0] + s["dhip"][1] <= 0.0) or now - self.jump_tl > C.JUMP_SQUAT_MAX:
                 # the command starts where kp 30 gives the torque the soft legs have now: no step in the hip torque
@@ -805,7 +990,14 @@ class Controller:
         assert 0.5 <= acc <= 3.0 and (not a_lat or 0.5 <= a_lat <= 4.0), "ramp 0.5..3 m/s2, sideways 0.5..4 m/s2"
         assert brake is None or 0.5 <= brake <= 3.0, "brake ramp 0.5..3 m/s2"
         assert 0.0 <= expo <= 0.8, "stick curve 0..0.8"
-        self.vx_lim, self.vx_back, self.vx_acc, self.a_lat, self.vx_expo, self.vx_brake = fwd, back, acc, a_lat, expo, brake
+        self.vx_lim, self.vx_back, self.vx_acc, self.a_lat, self.vx_expo, self.vx_brake = (
+            fwd,
+            back,
+            acc,
+            a_lat,
+            expo,
+            brake,
+        )
         acc = max(acc, brake or 0.0)
         if self.v_amax and self.v_amax < 2.0 * acc:
             self.v_amax = 2.0 * acc
@@ -843,16 +1035,26 @@ class Controller:
         if self.plan_vx and not self.pad.keys.get(pm["deadman"], 0):     # the run-up of a KP@VX jump
             vx = self.plan_vx
         self.vx_goal = vx
-        if (self.jkey_ph == 1 and self.jkey_vmax > C.JKEY_V_MAX and abs(vx - self.jkey_vx0) > C.JKEY_DV_OFF
-                and not (getattr(self.pad, "stale", False) or self.pad.lost)):      # no data = no stick: key_jump gives up and says so
-            self.h_goal, self.h_rate, self.jkey_ph = self.jkey_back, C.H_RATE, 0          # with a raised limit a moved stick calls the jump off
-            self.note("jump key: given up, the stick moved (%+.2f -> %+.2f m/s); hold it and press again" % (self.jkey_vx0, vx))
-        if self.jkey_ph:                         # after the stick's check: a stick let go in the tick of the push still calls it off 
+        if (
+            self.jkey_ph == 1
+            and self.jkey_vmax > C.JKEY_V_MAX
+            and abs(vx - self.jkey_vx0) > C.JKEY_DV_OFF
+            and not (getattr(self.pad, "stale", False) or self.pad.lost)
+        ):  # no data = no stick: key_jump gives up and says so
+            # with a raised limit a moved stick calls the jump off
+            self.h_goal, self.h_rate, self.jkey_ph = self.jkey_back, C.H_RATE, 0
+            self.note(
+                "jump key: given up, the stick moved (%+.2f -> %+.2f m/s); hold it and press again"
+                % (self.jkey_vx0, vx)
+            )
+        if self.jkey_ph:  # after the stick's check: a stick let go in the tick of the push still calls it off
             self.key_jump(self.clock())
         acc = self.vx_acc
         if self.jump_under_way(self.clock()):    # Restrict commanded speed during a jump.
             vx, acc = min(max(vx, -C.JKEY_V_MAX), self.jkey_vmax), min(acc, C.VX_ACC)
-        elif self.vx_brake is not None and (vx - self.cmd[0]) * self.cmd[0] < 0.0:       # towards standstill, a reversal too until it is there
+        elif (
+            self.vx_brake is not None and (vx - self.cmd[0]) * self.cmd[0] < 0.0
+        ):  # towards standstill, a reversal too until it is there
             acc = self.vx_brake
         self.h_prev = self.cmd[2]
         self.cmd[2] += min(max(self.h_goal - self.cmd[2], -self.h_rate * dt), self.h_rate * dt)
@@ -893,7 +1095,7 @@ class Controller:
                     self.bus.refresh(self.mot[n])
         elif st == HOLD:
             self.hip_t = self.hold_target(now).tolist()
-            self.tau = self.rise_step(s, now) if self.rise_ph else [0.0, 0.0]      # the stand-up may end in RUN or a trip
+            self.tau = self.rise_step(s, now) if self.rise_ph else [0.0, 0.0]  # the stand-up may end in RUN or a trip
             if self.state != DAMP:
                 for i, n in enumerate(("hip_l", "hip_r")):
                     self.mit(n, self.hip_t[i], 0.0, spec.HIP_KP, spec.HIP_KV, 0.0)
@@ -904,7 +1106,9 @@ class Controller:
         elif st == RUN:
             self.odo[0] += C.WHEEL_R * (0.5 * (s["dwhl"][0] + s["dwhl"][1]) + s["w"][1]) / C.IO_HZ
             self.odo[1] += C.WHEEL_R * (s["dwhl"][1] - s["dwhl"][0]) / C.WHEEL_TRACK / C.IO_HZ
-            self.heading += s["w"][2] / C.IO_HZ       # run.py --yaw-hold: from the gyro, not the wheels (they slip unevenly at speed)
+            self.heading += (
+                s["w"][2] / C.IO_HZ
+            )  # run.py --yaw-hold: from the gyro, not the wheels (they slip unevenly at speed)
             self.dw_avg = [a + C.AIR_W_LP * (w - a) for a, w in zip(self.dw_avg, s["dwhl"])]
             self.v_hist.append(self.jkey_speed())
             self.dw2 = [0.5 * (w + q) for w, q in zip(s["dwhl"], self.dw_prev or s["dwhl"])]
@@ -918,7 +1122,12 @@ class Controller:
                 self.tau = self.lqr.step(s["g"], s["w"], s["dwhl"], self.cmd, 1.0 / C.IO_HZ)
                 self.hip_t = [spec.HIP_STAND + self.lqr.dh, spec.HIP_STAND + self.lqr.dh]
                 # a0 = wheel sweep excitation, a1 = hip sweep excitation (in action units)
-                self.act = [self.lqr.d / spec.TPK_W, self.lqr.dh / spec.HIP_SCALE, self.tau[0] / spec.TPK_W, self.tau[1] / spec.TPK_W]
+                self.act = [
+                    self.lqr.d / spec.TPK_W,
+                    self.lqr.dh / spec.HIP_SCALE,
+                    self.tau[0] / spec.TPK_W,
+                    self.tau[1] / spec.TPK_W,
+                ]
                 if not all(math.isfinite(x) for x in self.tau):
                     self.trip("LQR output not finite")
                 elif self.lqr.fault:
@@ -928,20 +1137,36 @@ class Controller:
                 t0 = time.perf_counter()
                 if self.pos and not self.air:
                     od = spec.odometry_1(s["whlu"], s["g"])
-                    self.pos_ref, self.pos_err = spec.pos_step_1(self.pos_ref, [od[0] - self.odo0[0], od[1] - self.odo0[1]],
-                                                                 self.cmd[0], self.cmd[1], self.policy_every / C.IO_HZ)
+                    self.pos_ref, self.pos_err = spec.pos_step_1(
+                        self.pos_ref,
+                        [od[0] - self.odo0[0], od[1] - self.odo0[1]],
+                        self.cmd[0],
+                        self.cmd[1],
+                        self.policy_every / C.IO_HZ,
+                    )
                     if self.stop_anchor:
                         if self.cmd[0] != 0.0:
                             self.stop_arm = True
-                        elif self.stop_arm and abs(self.jkey_speed()) < C.STOP_V and self.jump_ph == 0 and self.jkey_ph != 2:
+                        elif (
+                            self.stop_arm
+                            and abs(self.jkey_speed()) < C.STOP_V
+                            and self.jump_ph == 0
+                            and self.jkey_ph != 2
+                        ):
                             if abs(self.pos_err[0]) > C.STOP_ERR:
                                 self.note("stopped %.2f m %s where the command stopped: it stays here" % (
                                     abs(self.pos_err[0]), "past" if self.pos_err[0] < 0 else "short of"))
-                            self.pos_ref[0], self.pos_err[0], self.stop_arm = self.pos_ref[0] - self.pos_err[0], 0.0, False
+                            self.pos_ref[0], self.pos_err[0], self.stop_arm = (
+                                self.pos_ref[0] - self.pos_err[0],
+                                0.0,
+                                False,
+                            )
                     if self.auto_trim:
-                        self.pitch_trim = spec.trim_step_1(self.pitch_trim, self.pos_err[0], self.cmd[0], self.cmd[1], self.policy_every / C.IO_HZ)
+                        self.pitch_trim = spec.trim_step_1(
+                            self.pitch_trim, self.pos_err[0], self.cmd[0], self.cmd[1], self.policy_every / C.IO_HZ
+                        )
                 g = s["g"]
-                if self.pitch_trim:              # the robot balances at another pitch than the model the policy learned on
+                if self.pitch_trim:  # the robot balances at another pitch than the model the policy learned on
                     ct, sn = math.cos(self.pitch_trim), math.sin(self.pitch_trim)
                     g = [g[0] * ct + g[2] * sn, g[1], g[2] * ct - g[0] * sn]
                 dw = self.dw2 if self.whl_mean2 else s["dwhl"]
@@ -990,7 +1215,9 @@ class Controller:
                 if self.fric is not None and self.lqr is None:     # the LQR has its own (lqr.py)
                     self.fric_uf, c = spec.fric_step_1(self.fric_uf, 0.5 * (tw[0] + tw[1]), 1.0 / C.IO_HZ, *self.fric)
                     if self.fric_w:
-                        self.fric_m, cc = spec.fric_turn_1(self.fric_m, c, s["dwhl"], 1.0 / C.IO_HZ, self.fric[0], *self.fric_w)
+                        self.fric_m, cc = spec.fric_turn_1(
+                            self.fric_m, c, s["dwhl"], 1.0 / C.IO_HZ, self.fric[0], *self.fric_w
+                        )
                         tw = [tw[0] + cc[0], tw[1] + cc[1]]
                     else:
                         tw = [tw[0] + c, tw[1] + c]
@@ -1003,9 +1230,13 @@ class Controller:
                     tw = [ff, ff]
                 self.tau_sent = tw
                 for i, n in enumerate(("hip_l", "hip_r")):
-                    self.mit(n, self.hip_t[i], self.hip_ff[i] if self.lqr is None else 0.0, self.hip_kp, self.hip_kd, 0.0)
+                    self.mit(
+                        n, self.hip_t[i], self.hip_ff[i] if self.lqr is None else 0.0, self.hip_kp, self.hip_kd, 0.0
+                    )
                 for i, n in enumerate(("wheel_l", "wheel_r")):
-                    self.mit(n, 0.0, 0.0, 0.0, 0.0, spec.wheel_cap_1(tw[i], self.dw2[i] if self.late_ok else s["dwhl"][i]))
+                    self.mit(
+                        n, 0.0, 0.0, 0.0, 0.0, spec.wheel_cap_1(tw[i], self.dw2[i] if self.late_ok else s["dwhl"][i])
+                    )
         if self.state == DAMP:
             if now - self.t_state < C.DAMP_S:
                 for n in ("hip_l", "hip_r"):
@@ -1025,11 +1256,34 @@ class Controller:
         g = s["g"] if s["g"] is not None else (math.nan,) * 3
         w = s["w"] if s["w"] is not None else (math.nan,) * 3
         ms = [self.mot[n] for n in NAMES]
-        return ([now, CODE[self.state], late, self.pol_ms, *g, *w, min(s["imu_age"], 9.0), *s["hip"], *s["dhip"],
-                 *s["dwhl"]] + [s["tau"][n] for n in NAMES] + [min(s["age"][n], 9.0) for n in NAMES]
-                + [m.state if m.state is not None else -1 for m in ms] + [m.t_mos for m in ms] + [m.t_rotor for m in ms]
-                + self.cmd + self.act + self.hip_t + (self.tau_sent if self.state == RUN else self.tau) + s["whl"] + s["dwrep"]
-                + self.pos_err + [1.0 if self.air else 0.0, self.hip_kp, float(self.jump_ph)] + list(s.get("acc") or (math.nan,) * 3))        # tauw_* = wheel torque as sent (with the friction compensation); a2 / a3 = the policy's
+        return (
+            [
+                now,
+                CODE[self.state],
+                late,
+                self.pol_ms,
+                *g,
+                *w,
+                min(s["imu_age"], 9.0),
+                *s["hip"],
+                *s["dhip"],
+                *s["dwhl"],
+            ]
+            + [s["tau"][n] for n in NAMES]
+            + [min(s["age"][n], 9.0) for n in NAMES]
+            + [m.state if m.state is not None else -1 for m in ms]
+            + [m.t_mos for m in ms]
+            + [m.t_rotor for m in ms]
+            + self.cmd
+            + self.act
+            + self.hip_t
+            + (self.tau_sent if self.state == RUN else self.tau)
+            + s["whl"]
+            + s["dwrep"]
+            + self.pos_err
+            + [1.0 if self.air else 0.0, self.hip_kp, float(self.jump_ph)]
+            + list(s.get("acc") or (math.nan,) * 3)
+        )  # tauw_* = wheel torque as sent (with the friction compensation); a2 / a3 = the policy's
 
 
 def run_loop(ctl, sleep_until, t_end=None, on_tick=None):

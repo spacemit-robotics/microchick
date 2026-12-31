@@ -49,7 +49,12 @@ def panel(ax, side, sign, name, color):
     label("前端线口" if sign > 0 else "后端线口", (x[-1], z[-1]), (-47, 58), color)
     label("XT30", (23 if sign > 0 else 19, 45 if sign > 0 else 39), (45, 58))
     mid = abs(z-3).argmin()
-    label("从机身前侧上行" if sign > 0 else "沿电池右侧上行", (x[mid], z[mid]), (-55, -14) if sign > 0 else (-7, -14), color)
+    label(
+        "从机身前侧上行" if sign > 0 else "沿电池右侧上行",
+        (x[mid], z[mid]),
+        (-55, -14) if sign > 0 else (-7, -14),
+        color,
+    )
     ax.text(0, 2, "左髋" if sign > 0 else "右髋", ha="center", va="center", fontsize=13, color="white",
             bbox=dict(boxstyle="round,pad=0.24", fc="#545B66", ec="none"))
 
@@ -61,7 +66,20 @@ if __name__ == "__main__":
     fig.text(0.965, 0.94, "J3507   /   SH1.0   8P + 3P", ha="right", fontsize=13, color=SUB)
     panel(axs[0], "left", 1, "左髋  ·  接前端", "#185ACB")
     panel(axs[1], "right", -1, "右髋  ·  接后端", "#8D39C9")
-    fig.text(0.035, 0.07, "彩色实线表示髋电机线束，灰色虚线表示轮电机线的机身段。每台电机的 8P 和 3P 插头接同一块板，图中以髋电机接外层板为例。", fontsize=12, color=INK)
-    fig.text(0.035, 0.026, "侧视图省略连杆及外壳。断开电池 XT30，手动活动双腿，检查底盘接缝、绑带和连杆附近的线束。", fontsize=11, color=SUB)
+    fig.text(
+        0.035,
+        0.07,
+        "彩色实线表示髋电机线束，灰色虚线表示轮电机线的机身段。"
+        "每台电机的 8P 和 3P 插头接同一块板，图中以髋电机接外层板为例。",
+        fontsize=12,
+        color=INK,
+    )
+    fig.text(
+        0.035,
+        0.026,
+        "侧视图省略连杆及外壳。断开电池 XT30，手动活动双腿，检查底盘接缝、绑带和连杆附近的线束。",
+        fontsize=11,
+        color=SUB,
+    )
     OUT.mkdir(exist_ok=True)
     fig.savefig(OUT / "hip_route.png", dpi=155)

@@ -3,7 +3,8 @@
   SimImu       = DM-IMU-L1 (Damiao's own VirtualIMU with its configure / ack handling, data from the world)
   FakePad      = gamepad with the Gamepad interface
   VClock       = virtual clock
-The world object gives joint / body state and takes torques: src/microchick/simulation/backend.py (MuJoCo) or StaticWorld (timing
+The world object gives joint / body state and takes torques: src/microchick/simulation/backend.py (MuJoCo) or
+StaticWorld (timing
 bench on the K1). Mounting (motor sign / zero offset, IMU rotation / quaternion convention) is the hidden truth that
 state/calib.json has to match."""
 import heapq

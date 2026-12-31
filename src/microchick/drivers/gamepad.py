@@ -22,13 +22,18 @@ def find_pad():
     except OSError:
         return None
     for block in text.split("\n\n"):
-        name = next((l.split("=", 1)[1].strip('" ') for l in block.splitlines() if l.startswith("N: Name=")), "")
-        handlers = next((l.split("=", 1)[1].split() for l in block.splitlines() if l.startswith("H: Handlers=")), [])
-        ev = next((l.split("=", 1)[1] for l in block.splitlines() if l.startswith("B: EV=")), "0")
+        name = next(
+            (line.split("=", 1)[1].strip('" ') for line in block.splitlines() if line.startswith("N: Name=")), ""
+        )
+        handlers = next(
+            (line.split("=", 1)[1].split() for line in block.splitlines() if line.startswith("H: Handlers=")), []
+        )
+        ev = next((line.split("=", 1)[1] for line in block.splitlines() if line.startswith("B: EV=")), "0")
         if int(ev, 16) & (1 << EV_ABS) and int(ev, 16) & (1 << EV_KEY):
             low = name.lower()
-            if any(k in low for k in ("pad", "joy", "game", "controller", "x-box", "xbox", "gamesir", "8bitdo", "betop")) \
-                    or not any(k in low for k in ("touch", "mouse", "keyboard", "_ts")):
+            if any(
+                k in low for k in ("pad", "joy", "game", "controller", "x-box", "xbox", "gamesir", "8bitdo", "betop")
+            ) or not any(k in low for k in ("touch", "mouse", "keyboard", "_ts")):
                 ev_dev = [h for h in handlers if h.startswith("event")]
                 if ev_dev:
                     return "/dev/input/" + ev_dev[0], name

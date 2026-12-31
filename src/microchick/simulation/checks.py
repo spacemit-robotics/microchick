@@ -1,4 +1,5 @@
-"""Real controller (src/microchick/control/controller.py) against the simulated hardware (src/microchick/simulation/backend.py), virtual clock.
+"""Real controller (src/microchick/control/controller.py) against the simulated hardware
+(src/microchick/simulation/backend.py), virtual clock.
   drive   : motors off, the robot sinks into a crouch (the hand only keeps it upright) -> START (hold: hips lift it to
             the stand height) -> START (run, hand lets go) -> stand / forward / turn / height / backward / kick / e-stop
   trips   : one injected fault per run (IMU gone, motor silent / fault / hot, pad lost, e-stop, stall, big kick,
@@ -6,7 +7,9 @@
   delays  : drive with the command / feedback / IMU delays at the top of the training range + jitter
 The hardware mounting (motor signs / offsets, IMU rotation and quaternion convention) is deliberately not trivial;
 the controller gets it through the same calib dict state/calib.json holds. Exit code 1 on any failure.
-  usage: python -m microchick.simulation.checks [all|drive|trips|delays] [--build skeleton|full] [--policy models/v5/policy.npz]"""
+  usage: python -m microchick.simulation.checks [all|drive|trips|delays] [--build skeleton|full] [--policy
+  models/v5/policy.npz]"""
+
 import argparse
 import math
 import os
@@ -101,7 +104,9 @@ def start_sequence(r, t_hold=0.3, t_run=1.6):
 
 
 def drive(policy, build, label="drive", **simkw):
-    print("== %s (build %s%s)" % (label, build, (", " + ", ".join("%s=%s" % kv for kv in simkw.items())) if simkw else ""))
+    print(
+        "== %s (build %s%s)" % (label, build, (", " + ", ".join("%s=%s" % kv for kv in simkw.items())) if simkw else "")
+    )
     r = Rig(policy, build=build, **simkw)
     p = r.pad
     start_sequence(r)
@@ -148,15 +153,30 @@ def drive(policy, build, label="drive", **simkw):
     check(t_off is not None and t_off - 21.0 < C.DAMP_S + 0.02 and not r.motors_on(),
           "after the e-stop motors off at +%.3f s, enabled: %s" % ((t_off or 99) - 21.0, r.motors_on()))
     runk = L[:, 1] == control.CODE[control.RUN]
-    print("   RUN ticks %d, policy %.2f ms mean (this machine), max hip torque %.2f Nm, max wheel torque %.3f Nm, "
-          "max |hip - target| %.3f rad" % (runk.sum(), L[runk, 3][L[runk, 3] > 0].mean(),
-                                           np.abs(L[runk][:, [control.COLUMNS.index("tau_hip_l"), control.COLUMNS.index("tau_hip_r")]]).max(),
-                                           np.abs(L[runk][:, [control.COLUMNS.index("tauw_l"), control.COLUMNS.index("tauw_r")]]).max(),
-                                           np.abs(L[runk][:, [control.COLUMNS.index("hip_l"), control.COLUMNS.index("hip_r")]]
-                                                  - L[runk][:, [control.COLUMNS.index("hipt_l"), control.COLUMNS.index("hipt_r")]]).max()))
+    print(
+        "   RUN ticks %d, policy %.2f ms mean (this machine), max hip torque %.2f Nm, max wheel torque %.3f Nm, "
+        "max |hip - target| %.3f rad"
+        % (
+            runk.sum(),
+            L[runk, 3][L[runk, 3] > 0].mean(),
+            np.abs(L[runk][:, [control.COLUMNS.index("tau_hip_l"), control.COLUMNS.index("tau_hip_r")]]).max(),
+            np.abs(L[runk][:, [control.COLUMNS.index("tauw_l"), control.COLUMNS.index("tauw_r")]]).max(),
+            np.abs(
+                L[runk][:, [control.COLUMNS.index("hip_l"), control.COLUMNS.index("hip_r")]]
+                - L[runk][:, [control.COLUMNS.index("hipt_l"), control.COLUMNS.index("hipt_r")]]
+            ).max(),
+        )
+    )
     ages = L[runk][:, [control.COLUMNS.index("age_" + n) for n in control.NAMES]]
-    print("   longest time without a new frame in RUN: motors %.1f ms, IMU %.1f ms (trip at %.0f / %.0f)" % (
-        ages.max() * 1e3, L[runk, control.COLUMNS.index("imu_age")].max() * 1e3, C.FB_STALE_S * 1e3, C.IMU_STALE_S * 1e3))
+    print(
+        "   longest time without a new frame in RUN: motors %.1f ms, IMU %.1f ms (trip at %.0f / %.0f)"
+        % (
+            ages.max() * 1e3,
+            L[runk, control.COLUMNS.index("imu_age")].max() * 1e3,
+            C.FB_STALE_S * 1e3,
+            C.IMU_STALE_S * 1e3,
+        )
+    )
     return r
 
 

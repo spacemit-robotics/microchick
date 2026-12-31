@@ -70,7 +70,8 @@ def main():
     ap.add_argument("--smooth-t", type=float, default=0.0)
     ap.add_argument("--smooth-s", type=float, default=0.0)
     ap.add_argument("--smooth-eps", type=float, default=0.05)
-    # teacher (src/microchick/policy/teacher.py: the LQR as a function of the policy's inputs; CHICK_PROFILE=v9). The first --bc-iters
+    # teacher (src/microchick/policy/teacher.py: the LQR as a function of the policy's inputs; CHICK_PROFILE=v9).
+    # The first --bc-iters
     # iterations the teacher acts (+ --bc-noise) and the actor only copies it (the critic learns the teacher's value);
     # after that PPO, with --teacher-w * |mean(o) - teacher(o)|^2 in the loss: the policy leaves the teacher only
     # where the reward pays for it. policy_bc.npz = the plain copy.
@@ -81,15 +82,20 @@ def main():
     # --teacher-vmax V: where the speed command is beyond V m/s the policy is not held to the teacher (the LQR was made
     # for |vx| <= 0.8: at 2 m/s it needs 5-9 m to stop and falls when reversing - simulator)
     ap.add_argument("--teacher-vmax", type=float, default=None)
-    # --teacher-verr E: ... nor where the speed is more than E m/s off the command (a hard stop: the command is at 0 long before the robot)
+    # --teacher-verr E: ... nor where the speed is more than E m/s off the command (a hard stop: the command is at
+    # 0 long before the robot)
     ap.add_argument("--teacher-verr", type=float, default=None)
     ap.add_argument("--std0", type=float, default=None, help="action noise sd PPO starts with (default exp(-0.5))")
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
     import json
     from microchick.simulation import env as CE
-    json.dump({k: getattr(CE, k) for k in dir(CE) if k.isupper() and isinstance(getattr(CE, k), (int, float, str, tuple))},
-              open(os.path.join(a.out, "env.json"), "w"), indent=1)
+
+    json.dump(
+        {k: getattr(CE, k) for k in dir(CE) if k.isupper() and isinstance(getattr(CE, k), (int, float, str, tuple))},
+        open(os.path.join(a.out, "env.json"), "w"),
+        indent=1,
+    )
     json.dump(vars(a), open(os.path.join(a.out, "args.json"), "w"), indent=1)
     dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     torch.manual_seed(a.seed)
@@ -99,7 +105,8 @@ def main():
     opt = torch.optim.Adam(ac.parameters(), lr=1e-3)
     norm = RunningNorm(od, dev)
     pnorm = RunningNorm(pd, dev)
-    gamma, lam, clip, lr, kl_t = 0.99 ** (CE.DT / 0.01), 0.95 ** (CE.DT / 0.01), 0.2, 1e-3, 0.01     # per second as at 100 Hz
+    # per second as at 100 Hz
+    gamma, lam, clip, lr, kl_t = 0.99 ** (CE.DT / 0.01), 0.95 ** (CE.DT / 0.01), 0.2, 1e-3, 0.01
     teacher = None
     if a.teacher:
         from microchick.policy.teacher import LqrTeacher
@@ -115,19 +122,53 @@ def main():
         W = {}
         for k, p in ac.actor.state_dict().items():
             W["actor." + k] = p.cpu().numpy()
-        np.savez(os.path.join(a.out, name), obs_mean=norm.mean.cpu().numpy(), obs_var=norm.var.cpu().numpy(), profile=np.array(CE.PROFILE), hz=np.array(int(round(1.0 / CE.DT))), **W)
-    F = lambda x: torch.as_tensor(np.asarray(x, dtype=np.float32), device=dev)
+        np.savez(
+            os.path.join(a.out, name),
+            obs_mean=norm.mean.cpu().numpy(),
+            obs_var=norm.var.cpu().numpy(),
+            profile=np.array(CE.PROFILE),
+            hz=np.array(int(round(1.0 / CE.DT))),
+            **W,
+        )
+
+    def F(x):
+        return torch.as_tensor(np.asarray(x, dtype=np.float32), device=dev)
     obs = F(env.obs())
     priv = F(env.priv())
     log = open(os.path.join(a.out, "log.csv"), "w", newline="")
     lw = csv.writer(log)
-    lw.writerow(["iter", "steps", "sec", "rew_step", "ep_len", "fall_rate", "v_err", "w_err", "h_err", "kl", "lr", "std", "x_err", "yaw_err", "mean_step", "mean_sens", "teacher_err"])
+    lw.writerow(
+        [
+            "iter",
+            "steps",
+            "sec",
+            "rew_step",
+            "ep_len",
+            "fall_rate",
+            "v_err",
+            "w_err",
+            "h_err",
+            "kl",
+            "lr",
+            "std",
+            "x_err",
+            "yaw_err",
+            "mean_step",
+            "mean_sens",
+            "teacher_err",
+        ]
+    )
     ep_len = np.zeros(N)
     done_lens, t0, total = [], time.time(), 0
     for it in range(a.iters + 1):
-        O = torch.zeros(T, N, od, device=dev); A = torch.zeros(T, N, ad, device=dev); O2 = torch.zeros(T, N, od, device=dev)
-        LP = torch.zeros(T, N, device=dev); V = torch.zeros(T, N, device=dev); Pv = torch.zeros(T, N, pd, device=dev)
-        Rw = torch.zeros(T, N, device=dev); Dn = torch.zeros(T, N, device=dev)
+        obs_buf = torch.zeros(T, N, od, device=dev)
+        A = torch.zeros(T, N, ad, device=dev)
+        O2 = torch.zeros(T, N, od, device=dev)
+        LP = torch.zeros(T, N, device=dev)
+        V = torch.zeros(T, N, device=dev)
+        Pv = torch.zeros(T, N, pd, device=dev)
+        Rw = torch.zeros(T, N, device=dev)
+        Dn = torch.zeros(T, N, device=dev)
         TA = torch.zeros(T, N, ad, device=dev)                 # what the teacher does at each observation
         TM = torch.ones(T, N, device=dev)                      # 1 where the policy is held to it
         bc = teacher is not None and it < a.bc_iters
@@ -137,7 +178,8 @@ def main():
         ev, ew, eh, ex, ey = [], [], [], [], []
         with torch.no_grad():
             for t in range(T):
-                norm.update(obs); pnorm.update(priv)
+                norm.update(obs)
+                pnorm.update(priv)
                 on, pn = norm(obs), pnorm(priv)
                 d = ac.dist(on)
                 if teacher is not None:
@@ -147,7 +189,7 @@ def main():
                     if a.teacher_verr is not None:
                         TM[t] = TM[t] * ((F(env.v_fwd) - obs[:, 12] * CE.VX_MAX).abs() <= a.teacher_verr).float()
                 act = TA[t] + a.bc_noise * torch.randn_like(TA[t]) if bc else d.sample()
-                O[t], A[t], LP[t] = on, act, d.log_prob(act).sum(-1)
+                obs_buf[t], A[t], LP[t] = on, act, d.log_prob(act).sum(-1)
                 V[t], Pv[t] = ac.value(on, pn), pn
                 o2, r, done, info, term = env.step(act.cpu().numpy())
                 r = F(r)
@@ -158,10 +200,14 @@ def main():
                 Rw[t], Dn[t] = r, torch.tensor(done, device=dev, dtype=torch.float32)
                 ep_len += 1
                 for i in np.where(done)[0]:
-                    done_lens.append(ep_len[i]); ep_len[i] = 0
+                    done_lens.append(ep_len[i])
+                    ep_len[i] = 0
                 falls += int(info["fell"].sum())
-                ev.append(info["v_err"].mean()); ew.append(info["w_err"].mean()); eh.append(info["h_err"].mean())
-                ex.append(info["x_err"].mean()); ey.append(info["yaw_err"].mean())
+                ev.append(info["v_err"].mean())
+                ew.append(info["w_err"].mean())
+                eh.append(info["h_err"].mean())
+                ex.append(info["x_err"].mean())
+                ey.append(info["yaw_err"].mean())
                 obs, priv = F(o2), F(env.priv())
                 O2[t] = norm(obs)                              # next observation (a reset one where done: masked out)
             v_last = ac.value(norm(obs), pnorm(priv))
@@ -175,7 +221,9 @@ def main():
             ret = adv + V
         total += N * T
         # ---- PPO update
-        Of, Af, LPf, Advf, Retf, Vf, Pf, O2f, Dnf, TAf, TMf = (x.reshape(T * N, *x.shape[2:]) for x in (O, A, LP, adv, ret, V, Pv, O2, Dn, TA, TM))
+        Of, Af, LPf, Advf, Retf, Vf, Pf, O2f, Dnf, TAf, TMf = (
+            x.reshape(T * N, *x.shape[2:]) for x in (obs_buf, A, LP, adv, ret, V, Pv, O2, Dn, TA, TM)
+        )
         sts, sss, tes = [], [], []
         Advf = (Advf - Advf.mean()) / (Advf.std() + 1e-8)
         kls = []
@@ -193,14 +241,22 @@ def main():
                 mu = d.mean
                 st = (((ac.actor(O2f[mb]) - mu) ** 2).sum(-1) * (1 - Dnf[mb])).mean()
                 ss = ((ac.actor(Of[mb] + a.smooth_eps * torch.randn_like(Of[mb])) - mu) ** 2).sum(-1).mean()
-                sts.append(st.item()); sss.append(ss.item())
-                te = (((mu - TAf[mb]) ** 2).sum(-1) * (1.0 if bc else TMf[mb])).mean() if teacher is not None else torch.zeros((), device=dev)
+                sts.append(st.item())
+                sss.append(ss.item())
+                te = (
+                    (((mu - TAf[mb]) ** 2).sum(-1) * (1.0 if bc else TMf[mb])).mean()
+                    if teacher is not None
+                    else torch.zeros((), device=dev)
+                )
                 tes.append(te.item())
                 if bc:
                     loss = 100.0 * te + 1.0 * vl
                 else:
                     loss = pl + 1.0 * vl - 0.003 * ent + a.smooth_t * st + a.smooth_s * ss + a.teacher_w * te
-                opt.zero_grad(); loss.backward(); nn.utils.clip_grad_norm_(ac.parameters(), 1.0); opt.step()
+                opt.zero_grad()
+                loss.backward()
+                nn.utils.clip_grad_norm_(ac.parameters(), 1.0)
+                opt.step()
                 with torch.no_grad():
                     kl = (LPf[mb] - lp).mean().item()
                 kls.append(kl)
@@ -219,12 +275,37 @@ def main():
                round(ac.log_std.exp().mean().item(), 3), round(float(np.mean(ex)), 4), round(float(np.mean(ey)), 4),
                round(float(np.sqrt(np.mean(sts) / ad)), 4), round(float(np.sqrt(np.mean(sss) / ad)), 4),
                round(float(np.sqrt(np.mean(tes) / ad)), 5)]
-        lw.writerow(row); log.flush()
+        lw.writerow(row)
+        log.flush()
         if it % 10 == 0:
-            print("it %4d  steps %9d  %5ds  rew %.4f  len %6.1f  falls/100s %.2f  v_err %.3f  w_err %.3f  h_err %.1fmm  std %.3f  x_err %.3f m  yaw_err %.3f  mean step %.4f  sens %.4f  teacher %.4f%s"
-                  % (it, total, row[2], row[3], row[4], row[5], row[6], row[7], row[8], row[11], row[12], row[13], row[14], row[15], row[16], "  (copying)" if bc else ""), flush=True)
+            print(
+                "it %4d  steps %9d  %5ds  rew %.4f  len %6.1f  falls/100s %.2f  v_err %.3f  w_err %.3f  h_err %.1fmm "
+                " std %.3f  x_err %.3f m  yaw_err %.3f  mean step %.4f  sens %.4f  teacher %.4f%s"
+                % (
+                    it,
+                    total,
+                    row[2],
+                    row[3],
+                    row[4],
+                    row[5],
+                    row[6],
+                    row[7],
+                    row[8],
+                    row[11],
+                    row[12],
+                    row[13],
+                    row[14],
+                    row[15],
+                    row[16],
+                    "  (copying)" if bc else "",
+                ),
+                flush=True,
+            )
         if it % 100 == 0 or it == a.iters:
-            torch.save(dict(ac=ac.state_dict(), mean=norm.mean, var=norm.var, pmean=pnorm.mean, pvar=pnorm.var, it=it), os.path.join(a.out, "model_%d.pt" % it))
+            torch.save(
+                dict(ac=ac.state_dict(), mean=norm.mean, var=norm.var, pmean=pnorm.mean, pvar=pnorm.var, it=it),
+                os.path.join(a.out, "model_%d.pt" % it),
+            )
             save_policy("policy.npz")
         if teacher is not None and it == a.bc_iters - 1:
             save_policy("policy_bc.npz")

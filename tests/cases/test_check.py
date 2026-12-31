@@ -43,9 +43,17 @@ def quiet(*a):
 
 def rig(truth_motors):
     w, clock = World(), fakehw.VClock()
-    motors = [fakehw.FakeMotor(n, s, m, "hip" if n.startswith("hip") else "wheel", **truth_motors[n]) for n, s, m in C.MOTORS]
-    bus = dm.MotorBus(fakehw.FakeCanBus(motors, w, clock, d_cmd=0.0005, d_fb=0.0005), [dm.Motor(n, s, m) for n, s, m in C.MOTORS], clock=clock)
-    sleep = lambda dt: setattr(clock, "t", clock.t + dt)
+    motors = [
+        fakehw.FakeMotor(n, s, m, "hip" if n.startswith("hip") else "wheel", **truth_motors[n]) for n, s, m in C.MOTORS
+    ]
+    bus = dm.MotorBus(
+        fakehw.FakeCanBus(motors, w, clock, d_cmd=0.0005, d_fb=0.0005),
+        [dm.Motor(n, s, m) for n, s, m in C.MOTORS],
+        clock=clock,
+    )
+
+    def sleep(dt):
+        return setattr(clock, "t", clock.t + dt)
     bus.read_limits(sleep=sleep)
     return w, bus, sleep
 
@@ -67,7 +75,9 @@ def expect_error(fn, what):
 for Rm_true, conj_true, label in ((Rz(math.pi / 2) @ Ry(math.pi), True, "square, conj"),
                                   (Ry(0.05) @ Rz(-math.pi / 2), False, "3 deg off square, plain")):
     w, clock = World(), fakehw.VClock()
-    dev = fakehw.SimImu(w, clock, R_mount=Rm_true, quat_conj=conj_true, delay=0.001, yaw0=1.1, gyro_bias=(0.004, -0.002, 0.001))
+    dev = fakehw.SimImu(
+        w, clock, R_mount=Rm_true, quat_conj=conj_true, delay=0.001, yaw0=1.1, gyro_bias=(0.004, -0.002, 0.001)
+    )
     imu = Imu(transport=fakehw.ImuLink(dev), clock=clock)
     poses = iter([np.eye(3) @ Ry(0.02), Ry(math.radians(40))])       # "upright" is 1 deg off level
 
@@ -79,7 +89,10 @@ for Rm_true, conj_true, label in ((Rz(math.pi / 2) @ Ry(math.pi), True, "square,
     R = np.array(c["imu"]["R_mount"])
     square = min(CK.axis_rotations(), key=lambda A: CK.rot_angle(A, Rm_true))
     ok = np.allclose(R, square) and c["imu"]["quat_conj"] == conj_true
-    print("  %-4s imu %s: R_mount %s, conj %s" % ("ok" if ok else "FAIL", label, "= nearest square to the truth" if ok else R, c["imu"]["quat_conj"]))
+    print(
+        "  %-4s imu %s: R_mount %s, conj %s"
+        % ("ok" if ok else "FAIL", label, "= nearest square to the truth" if ok else R, c["imu"]["quat_conj"])
+    )
     if not ok:
         fails.append("imu " + label)
 

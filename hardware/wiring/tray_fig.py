@@ -1,5 +1,6 @@
 """Plan view: K1 head tray, ports + plugs, collar opening, eye holders. -> out/tray.png"""
-import os, matplotlib
+import os
+import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.patches import Rectangle, Circle
@@ -16,14 +17,24 @@ def zslice(tris, z0):
         for i in range(3):
             a, b = t[i], t[(i + 1) % 3]
             if (a[2] - z0) * (b[2] - z0) < 0:
-                u = (z0 - a[2]) / (b[2] - a[2]); pts.append((a + u * (b - a))[:2])
-        if len(pts) == 2: segs.append(pts)
+                u = (z0 - a[2]) / (b[2] - a[2])
+                pts.append((a + u * (b - a))[:2])
+        if len(pts) == 2:
+            segs.append(pts)
     return segs
 new = wlib.load_stl("head_tray")
 eyes = [wlib.load_stl(n) for n in ("eye_holder_l", "eye_holder_r")]
 fig, ax = plt.subplots(figsize=(10, 10.5))
 ax.add_patch(Circle((-15, 0), 57.5, fill=False, ls="--", lw=1.2, ec="0.45"))
-ax.text(-15, -60.5, "虚线圈 = 下壳领口最窄处 (r 57.5, z 95)：托板要从这里竖着放进去", ha="center", va="top", fontsize=10, color="0.35")
+ax.text(
+    -15,
+    -60.5,
+    "虚线圈 = 下壳领口最窄处 (r 57.5, z 95)：托板要从这里竖着放进去",
+    ha="center",
+    va="top",
+    fontsize=10,
+    color="0.35",
+)
 for e in eyes:
     ax.add_collection(LineCollection(zslice(e, 75.0), colors="#d48ab6", lw=0.8))
 ax.text(46, 0, "眼睛支架\n(选装)", ha="center", va="center", fontsize=9, color="#b0608f")
@@ -50,10 +61,14 @@ ax.annotate("右侧两根支柱\n离板边 1.5 mm", (-3, -48.6), (5, -72), fonts
             arrowprops=dict(arrowstyle="->", color="#1f5fbf"), ha="left")
 ax.plot([], [], color="#1f5fbf", lw=2, label="K1 托板（底板 + 柱子截面）")
 ax.legend(loc="lower left", fontsize=10, framealpha=0.9)
-ax.set_aspect("equal"); ax.set_xlim(-82, 72); ax.set_ylim(-80, 80)
-ax.set_xlabel("x (mm)  →  机器人前方"); ax.set_ylabel("y (mm)  →  机器人左侧")
+ax.set_aspect("equal")
+ax.set_xlim(-82, 72)
+ax.set_ylim(-80, 80)
+ax.set_xlabel("x (mm)  →  机器人前方")
+ax.set_ylabel("y (mm)  →  机器人左侧")
 ax.set_title("K1 托板与插头位置（上下分壳）", fontsize=14)
 ax.grid(alpha=0.25)
 os.makedirs("out", exist_ok=True)
-fig.tight_layout(); fig.savefig("out/tray.png", dpi=110)
+fig.tight_layout()
+fig.savefig("out/tray.png", dpi=110)
 print("ok")

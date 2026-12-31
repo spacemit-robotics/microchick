@@ -1,5 +1,8 @@
-"""src/microchick/drivers/dm_motor.py against Damiao's DM_CAN.py: identical bytes for MIT / enable / disable / zero / register frames,
-identical feedback decoding, frame splitting across arbitrary read boundaries and garbage. python tests/cases/test_dm_motor.py"""
+"""src/microchick/drivers/dm_motor.py against Damiao's DM_CAN.py: identical bytes for MIT / enable / disable / zero
+/ register frames,
+identical feedback decoding, frame splitting across arbitrary read boundaries and garbage. python
+tests/cases/test_dm_motor.py"""
+
 import random
 import struct
 
@@ -38,7 +41,8 @@ def fb_frame(can_id, d):
 def main():
     rnd = random.Random(1)
     ser = FakeSerial()
-    import contextlib, io
+    import contextlib
+    import io
     with contextlib.redirect_stdout(io.StringIO()):
         vc = V.MotorControl(ser)
     vm = V.Motor(V.DM_Motor_Type.DMH3510, 0x03, 0x13)
@@ -47,7 +51,11 @@ def main():
     bus = D.MotorBus(ser, [mine])
     n = 0
     for _ in range(2000):
-        pmax, vmax, tmax = rnd.choice([12.5, 12.566, 3.1416]), rnd.choice([30, 45, 280, 50]), rnd.choice([1, 10, 5, 3.5])
+        pmax, vmax, tmax = (
+            rnd.choice([12.5, 12.566, 3.1416]),
+            rnd.choice([30, 45, 280, 50]),
+            rnd.choice([1, 10, 5, 3.5]),
+        )
         vc.change_limit_param(V.DM_Motor_Type.DMH3510, pmax, vmax, tmax)
         mine.pmax, mine.vmax, mine.tmax = float(pmax), float(vmax), float(tmax)
         # inside the ranges (DM_CAN does not clamp; outside they differ by design)
@@ -112,7 +120,9 @@ def main():
     assert mine.regs[9] == 1000
     # splitting across read boundaries with garbage in between
     frames = [fb_frame(0x13, [0x13, i, i, 0x80, 0x08, 0x00, 30, 31]) for i in range(50)]
-    stream = b"".join(bytes([rnd.randrange(256) for _ in range(rnd.randrange(0, 5))]).replace(b"\xaa", b"\x00") + f for f in frames)
+    stream = b"".join(
+        bytes([rnd.randrange(256) for _ in range(rnd.randrange(0, 5))]).replace(b"\xaa", b"\x00") + f for f in frames
+    )
     got, buf, k = [], b"", 0
     while k < len(stream):
         c = rnd.randrange(1, 40)

@@ -342,14 +342,18 @@ class MotorControl:
 
     def __read_RID_param(self, Motor, RID):
         can_id_l = Motor.SlaveID & 0xff #id low 8 bits
-        can_id_h = (Motor.SlaveID >> 8)& 0xff  #id high 8 bits
-        data_buf = np.array([np.uint8(can_id_l), np.uint8(can_id_h), 0x33, np.uint8(RID), 0x00, 0x00, 0x00, 0x00], np.uint8)
+        can_id_h = (Motor.SlaveID >> 8)& 0xff  # id high 8 bits
+        data_buf = np.array(
+            [np.uint8(can_id_l), np.uint8(can_id_h), 0x33, np.uint8(RID), 0x00, 0x00, 0x00, 0x00], np.uint8
+        )
         self.__send_data(0x7FF, data_buf)
 
     def __write_motor_param(self, Motor, RID, data):
         can_id_l = Motor.SlaveID & 0xff #id low 8 bits
-        can_id_h = (Motor.SlaveID >> 8)& 0xff  #id high 8 bits
-        data_buf = np.array([np.uint8(can_id_l), np.uint8(can_id_h), 0x55, np.uint8(RID), 0x00, 0x00, 0x00, 0x00], np.uint8)
+        can_id_h = (Motor.SlaveID >> 8)& 0xff  # id high 8 bits
+        data_buf = np.array(
+            [np.uint8(can_id_l), np.uint8(can_id_h), 0x55, np.uint8(RID), 0x00, 0x00, 0x00, 0x00], np.uint8
+        )
         if not is_in_ranges(RID):
             # data is float
             data_buf[4:8] = float_to_uint8s(data)

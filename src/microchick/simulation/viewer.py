@@ -1,6 +1,9 @@
-"""Drive the robot yourself in the MuJoCo viewer. The real runtime (src/microchick/control/controller.py: same state machine, trips and
-policy as on the K1) talks bytes to the simulated motors / IMU (src/microchick/simulation/backend.py); the keyboard plays the gamepad.
-  macOS : bash scripts/run_sim.sh [--build skeleton|full] [--fast] [--speed 0.5]   (mjpython from the active environment)
+"""Drive the robot yourself in the MuJoCo viewer. The real runtime (src/microchick/control/controller.py: same
+state machine, trips and
+policy as on the K1) talks bytes to the simulated motors / IMU (src/microchick/simulation/backend.py); the keyboard
+plays the gamepad.
+  macOS : bash scripts/run_sim.sh [--build skeleton|full] [--fast] [--speed 0.5]   (mjpython from the active
+  environment)
   Linux : python -m microchick.simulation.viewer ...
 Keys (click into the 3D window first):
   Enter        START: 1st = motors on, hips to the stand angle (robot held upright); 2nd = balance (hand lets go)
@@ -131,7 +134,14 @@ class Game:
     def label(self):
         ctl, s = self.ctl, self.sim
         nxt = {control.IDLE: "  [Enter = motors on]", control.HOLD: "  [Enter = balance]"}.get(ctl.state, "")
-        return "%s  v %+.2f (cmd %+.2f)  turn %+.2f (cmd %+.2f)%s" % (ctl.state, s.v_fwd(), ctl.cmd[0], s.wz(), ctl.cmd[1], nxt)
+        return "%s  v %+.2f (cmd %+.2f)  turn %+.2f (cmd %+.2f)%s" % (
+            ctl.state,
+            s.v_fwd(),
+            ctl.cmd[0],
+            s.wz(),
+            ctl.cmd[1],
+            nxt,
+        )
 
 
 def say(line):

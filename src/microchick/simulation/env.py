@@ -47,7 +47,7 @@ _POS = PROFILE in ("v7", "v8", "v9", "v10", "v11")
 _V8 = PROFILE in ("v8", "v9", "v10", "v11")
 _V9 = PROFILE in ("v9", "v10", "v11")
 _V11 = PROFILE == "v11"
-FRIC_TURN = S.FRIC_W if _V11 else None                             # spec.fric_turn after spec.fric_step, as src/microchick/control/controller.py
+FRIC_TURN = S.FRIC_W if _V11 else None  # spec.fric_turn after spec.fric_step, as src/microchick/control/controller.py
 V_FOLLOW = S.V_AMAX if _V11 else 0.0                               # spec.vfollow_step, m/s2
 H_RATE = 0.02 if _V11 else None                                    # m/s, = src/microchick/control/config.py H_RATE
 HIP_FRIC, HIP_FRIC_0 = ((0.06, 0.18) if _V11 else None), 0.12      # N m per hip joint, per variant (variant 0: 0.12)
@@ -65,11 +65,11 @@ if _V8:
     ACT_DELAY = (3, 9)
 WHEEL_FRIC = (0.005, 0.016) if _V8 else None                       # N m per wheel joint, per variant (variant 0: 0.011)
 WHEEL_FRIC_0 = 0.011
-FRIC_COMP = _V8                                                    # spec.fric_step on the wheel command, as src/microchick/control/controller.py
-CMD_ACC = (1.0, 4.0) if _V8 else None                              # m/s2, rad/s2: = src/microchick/control/config.py VX_ACC, WZ_ACC
+FRIC_COMP = _V8  # spec.fric_step on the wheel command, as src/microchick/control/controller.py
+CMD_ACC = (1.0, 4.0) if _V8 else None  # m/s2, rad/s2: = src/microchick/control/config.py VX_ACC, WZ_ACC
 MASS = (0.85, 1.3) if _V8 else (0.85, 1.15)
 STILL_W = float(os.environ.get("CHICK_STILL_W", 1.0 if _V8 else 0.0))   # weight of the stand-still terms
-STILL_Q, STILL_WH, STILL_X = 0.15, 0.6, 0.01                       # their scales: pitch rate rad/s, wheel speed rad/s, position m
+STILL_Q, STILL_WH, STILL_X = 0.15, 0.6, 0.01  # their scales: pitch rate rad/s, wheel speed rad/s, position m
 # Restrict noise, friction and delays to the range of the skeleton configuration.
 NARROW = os.environ.get("CHICK_NARROW", "0") == "1"
 NZ = dict(g=0.02, w=0.02, hip=0.01, dhip=0.02, dwhl=0.02)          # obs noise sd, in obs units
@@ -91,7 +91,8 @@ if NARROW and _V9:
     COM_DX, ATT_BIAS = 0.003, 0.01
 # Apply smoothness loss to mean actions in PPO rather than noisy clipped samples.
 # Optional command and friction overrides:
-#  CHICK_VX_CMD=lo,hi   speed commands drawn from lo..hi m/s instead of -VX_MAX..VX_MAX (the input stays command / VX_MAX)
+#  CHICK_VX_CMD=lo,hi   speed commands drawn from lo..hi m/s instead of -VX_MAX..VX_MAX (the input stays command /
+# VX_MAX)
 #  CHICK_VX_ACC=lo,hi   the command's ramp, m/s2, drawn per episode (src/microchick/control/config.py VX_ACC)
 #  CHICK_FRICTION=lo,hi floor grip per variant
 #  CHICK_A_LAT=a        |turn command| <= a / |speed command| (m/s2 sideways; the runtime has to do the same)
@@ -132,7 +133,9 @@ def training_xml(path=os.path.join(ROOT, "resources/mjcf/chick.xml")):
 
 
 class ChickEnv:
-    def __init__(self, n_envs=1024, n_threads=16, n_variants=64, seed=0, randomize=True, push=True, xml=None, build=None):
+    def __init__(
+        self, n_envs=1024, n_threads=16, n_variants=64, seed=0, randomize=True, push=True, xml=None, build=None
+    ):
         self.n, self.rng = n_envs, np.random.default_rng(seed)
         self.build = build or os.environ.get("CHICK_BUILD") or ("mix" if randomize else "full")
         assert self.build in BUILDS, self.build
@@ -146,8 +149,10 @@ class ChickEnv:
             off[k] = o
             o += mujoco.mj_stateSize(m, getattr(mujoco.mjtState, "mjSTATE_" + k))
         self.i_qpos, self.i_qvel = off["QPOS"], off["QVEL"]
-        jq = lambda j: m.jnt_qposadr[m.joint(j).id]
-        jv = lambda j: m.jnt_dofadr[m.joint(j).id]
+        def jq(j):
+            return m.jnt_qposadr[m.joint(j).id]
+        def jv(j):
+            return m.jnt_dofadr[m.joint(j).id]
         self.q_hip = np.array([jq("hip_l"), jq("hip_r")])
         self.v_hip = np.array([jv("hip_l"), jv("hip_r")])
         self.v_whl = np.array([jv("wheel_l"), jv("wheel_r")])
@@ -161,11 +166,15 @@ class ChickEnv:
         self.randomize = randomize
         self.drop = json.load(open(os.path.join(ROOT, "resources/drop_skeleton.json")))
         M_full, c_full = m.body_mass[self.base_id], m.body_ipos[self.base_id].copy()
-        assert abs(M_full - self.drop["base_mass_full"]) < 1e-6, "drop_skeleton.json is stale: rerun training/drop_props.py"
+        assert abs(M_full - self.drop["base_mass_full"]) < 1e-6, (
+            "drop_skeleton.json is stale: rerun training/drop_props.py"
+        )
         self.variants, self.whl_gain = [], np.ones(n_variants)
         self.whl_fric = np.full(n_variants, float(m.dof_frictionloss[self.v_whl[0]]))
         self.priv_dim = 25 + (1 if _V8 else 0) + (1 if _V9 else 0)
-        self.vpar = np.tile([1.0, 0.0, 0.0, 0.9, 1.0], (n_variants, 1))  # base mass / full, com dx, com dz, friction, hip gain
+        self.vpar = np.tile(
+            [1.0, 0.0, 0.0, 0.9, 1.0], (n_variants, 1)
+        )  # base mass / full, com dx, com dz, friction, hip gain
         self.vf = np.zeros(n_variants)                                  # share of the dropped parts left out
         for k in range(n_variants if randomize else 1):
             mk = mujoco.MjModel.from_xml_string(xml or training_xml(), assets={})
@@ -218,11 +227,14 @@ class ChickEnv:
         self.act = np.zeros((n_envs, 4))
         self.cmd = np.zeros((n_envs, 3))
         self.cmd_t = np.zeros((n_envs, 3))          # where the command is heading (CMD_ACC), else = cmd
-        self.v_fwd = np.zeros(n_envs)               # forward speed after the last step (train.py --teacher-verr)
-        self.vx_acc = np.full(n_envs, CMD_ACC[0] if CMD_ACC else 0.0)      # ramp of the speed command, m/s2 (CHICK_VX_ACC: per episode)
+        self.v_fwd = np.zeros(n_envs)  # forward speed after the last step (train.py --teacher-verr)
+        self.vx_acc = np.full(
+            n_envs, CMD_ACC[0] if CMD_ACC else 0.0
+        )  # ramp of the speed command, m/s2 (CHICK_VX_ACC: per episode)
         self.fric_uf = np.zeros(n_envs)             # friction compensation: slow part of the wheel command
-        self.fric_m = np.zeros((n_envs, 2))         # ... and each wheel's averaged |speed| (FRIC_TURN)
-        self.vf, self.vf_d = np.zeros(n_envs), np.zeros(n_envs)     # speed follower: followed speed (m/s), shift of the wheel speeds shown (rad/s)
+        self.fric_m = np.zeros((n_envs, 2))  # ... and each wheel's averaged |speed| (FRIC_TURN)
+        # speed follower: followed speed (m/s), shift of the wheel speeds shown (rad/s)
+        self.vf, self.vf_d = np.zeros(n_envs), np.zeros(n_envs)
         self.trim = np.zeros(n_envs)                # adapting pitch trim (AUTO_TRIM), rad
         self.t = np.zeros(n_envs)
         self.t_cmd = np.zeros(n_envs)
@@ -243,9 +255,10 @@ class ChickEnv:
         Md, cd, Id = f * self.drop["mass"], np.array(self.drop["com"]), f * np.array(self.drop["I"])
         M = M0 - Md
         c = (M0 * c0 - Md * cd) / M
-        par = lambda mass, d: mass * (d @ d * np.eye(3) - np.outer(d, d))
-        I = (I0 + par(M0, c0 - c) - Id - par(Md, cd - c)) * ms
-        ev, V = np.linalg.eigh(I)
+        def par(mass, d):
+            return mass * (d @ d * np.eye(3) - np.outer(d, d))
+        inertia = (I0 + par(M0, c0 - c) - Id - par(Md, cd - c)) * ms
+        ev, V = np.linalg.eigh(inertia)
         assert ev.min() > 0 and ev[0] + ev[1] >= ev[2] * 0.999, (f, ev)
         if np.linalg.det(V) < 0:
             V[:, 0] *= -1
@@ -294,9 +307,9 @@ class ChickEnv:
             return
         k = self.rng.integers(0, len(self.table), len(idx))
         for j, i in enumerate(idx):
-            (hip, st), axle = self.table[k[j]], self.table_axle[k[j]]
+            (_hip, st), axle = self.table[k[j]], self.table_axle[k[j]]
             s = st.copy()
-            if START_PITCH and self.rng.random() < 0.5:      # handed over away from the balance pitch: turn about the axle
+            if START_PITCH and self.rng.random() < 0.5:  # handed over away from the balance pitch: turn about the axle
                 dl = self.rng.uniform(-START_PITCH, START_PITCH)
                 qp = s[self.i_qpos:self.i_qpos + 7]
                 c, s_ = math.cos(dl), math.sin(dl)
@@ -332,7 +345,7 @@ class ChickEnv:
             self.noise_k[idx] = self.rng.uniform(1.0, NOISE_K, n)
         else:
             self.gyro_gain[idx], self.dhip_gain[idx], self.noise_k[idx] = 1.0, 1.0, 1.0
-        self.v_fwd[idx] = 0.0                        # set down standing (train.py --teacher-verr reads it before the first step)
+        self.v_fwd[idx] = 0.0  # set down standing (train.py --teacher-verr reads it before the first step)
         self._new_cmd(idx)
         if VX_ACC_R:
             self.vx_acc[idx] = self.rng.uniform(*VX_ACC_R, n)
@@ -343,7 +356,11 @@ class ChickEnv:
 
     def _new_cmd(self, idx):
         n = len(idx)
-        c = np.c_[self.rng.uniform(VX_CMD[0], VX_CMD[1], n), self.rng.uniform(-WZ_MAX, WZ_MAX, n), self.rng.uniform(H_MIN, H_MAX, n)]
+        c = np.c_[
+            self.rng.uniform(VX_CMD[0], VX_CMD[1], n),
+            self.rng.uniform(-WZ_MAX, WZ_MAX, n),
+            self.rng.uniform(H_MIN, H_MAX, n),
+        ]
         still = self.rng.random(n) < STILL
         c[still, 0:2] = 0.0
         self.cmd_t[idx] = c
@@ -378,8 +395,20 @@ class ChickEnv:
         fx /= np.linalg.norm(fx, axis=1, keepdims=True) + 1e-9
         v_fwd = (v_w * fx).sum(1)
         wz = (Rm @ w_b[:, :, None])[:, 2, 0]
-        return dict(qpos=qpos, qvel=qvel, R=Rm, g_b=g_b, w_b=w_b, v_fwd=v_fwd, wz=wz, z=qpos[:, 2],
-                    hip=qpos[:, self.q_hip], dhip=qvel[:, self.v_hip], dwhl=qvel[:, self.v_whl], whl=qpos[:, self.q_whl])
+        return dict(
+            qpos=qpos,
+            qvel=qvel,
+            R=Rm,
+            g_b=g_b,
+            w_b=w_b,
+            v_fwd=v_fwd,
+            wz=wz,
+            z=qpos[:, 2],
+            hip=qpos[:, self.q_hip],
+            dhip=qvel[:, self.v_hip],
+            dwhl=qvel[:, self.v_whl],
+            whl=qpos[:, self.q_whl],
+        )
 
     def _pos_reset(self, idx):
         """The position reference starts where the robot is."""
@@ -412,7 +441,8 @@ class ChickEnv:
     def obs(self, s=None):
         s = s or self.measure(self.delayed())
         n = self.n
-        nz = lambda sd, k: self.rng.normal(0, sd, (n, k))
+        def nz(sd, k):
+            return self.rng.normal(0, sd, (n, k))
         r = self.realism
         gg, dg, nk = (self.gyro_gain[:, None], self.dhip_gain[:, None], self.noise_k[:, None]) if r else (1.0, 1.0, 1.0)
         g = s["g_b"] + self.att_bias + nz(NZ["g"], 3)
@@ -430,7 +460,8 @@ class ChickEnv:
     act_dim = 4
 
     def priv(self, s=None):
-        """Privileged critic inputs: true body velocity / attitude / height, wheel speeds, the model variant, push timer."""
+        """Privileged critic inputs: true body velocity / attitude / height, wheel speeds, the model variant, push
+        timer."""
         s = s or self.measure(self.state)
         v_b = np.einsum("nji,nj->ni", s["R"], s["qvel"][:, 0:3])      # world -> body
         vp = self.vpar[self.var]
@@ -485,7 +516,7 @@ class ChickEnv:
                                                     self.cmd[:, 0], self.cmd[:, 1], DT)
             if AUTO_TRIM:
                 self.trim = S.trim_step(self.trim, self.pos_err[:, 0], self.cmd[:, 0], self.cmd[:, 1], DT)
-            if V_FOLLOW:                                 # on what the sensors report (gyro with its gain and bias), once per step
+            if V_FOLLOW:  # on what the sensors report (gyro with its gain and bias), once per step
                 wy = sd["w_b"][:, 1] * self.gyro_gain + self.gyro_bias[:, 1]
                 self.vf, sh = S.vfollow_step(self.vf, sd["dwhl"], wy, DT, V_FOLLOW)
                 self.vf_d = sh[:, 0] - sd["dwhl"][:, 0]
@@ -494,26 +525,36 @@ class ChickEnv:
         self.v_fwd = s["v_fwd"].copy()
         e_w = s["wz"] - self.cmd[:, 1]
         e_h = s["z"] - self.cmd[:, 2]
-        r = (1.0 * np.exp(-e_v ** 2 / 0.04) + 1.0 * np.clip(1.0 - np.abs(e_v) / 2.5, 0.0, None) + 0.8 * np.exp(-e_w ** 2 / 0.2) + 0.5 * np.clip(1.0 - np.abs(e_w) / 3.0, 0.0, None) + 0.6 * np.exp(-(e_h / 0.015) ** 2)
-             - 2.0 * s["g_b"][:, 1] ** 2                       # roll
-             - 0.3 * s["g_b"][:, 0] ** 2                       # pitch (needed to accelerate, so cheap)
-             - 0.02 * (s["w_b"][:, 0] ** 2 + s["w_b"][:, 1] ** 2) * 0.1
-             - 0.5 * (s["hip"][:, 0] - s["hip"][:, 1]) ** 2     # keep the legs together on flat ground
-             - 0.05 * np.maximum(np.abs(s["wz"]) - 3.0, 0.0) ** 2         # no spinning in place
-             - 1e-4 * ((s["dwhl"] - self.dwhl_prev) ** 2).sum(1)    # wheel speed jumps = chatter / slip
-             - ACT_RATE * ((a - self.act) ** 2).sum(1)
-             - DHIP_PEN * (s["dhip"] ** 2).sum(1)
-             - 0.5 * (tau ** 2).sum(1) / TPK_W ** 2 * 0.1)
-        if _POS:                                         # stay where the commands say (narrow + wide term each, as for the speeds)
+        r = (
+            1.0 * np.exp(-(e_v**2) / 0.04)
+            + 1.0 * np.clip(1.0 - np.abs(e_v) / 2.5, 0.0, None)
+            + 0.8 * np.exp(-(e_w**2) / 0.2)
+            + 0.5 * np.clip(1.0 - np.abs(e_w) / 3.0, 0.0, None)
+            + 0.6 * np.exp(-((e_h / 0.015) ** 2))
+            - 2.0 * s["g_b"][:, 1] ** 2  # roll
+            - 0.3 * s["g_b"][:, 0] ** 2  # pitch (needed to accelerate, so cheap)
+            - 0.02 * (s["w_b"][:, 0] ** 2 + s["w_b"][:, 1] ** 2) * 0.1
+            - 0.5 * (s["hip"][:, 0] - s["hip"][:, 1]) ** 2  # keep the legs together on flat ground
+            - 0.05 * np.maximum(np.abs(s["wz"]) - 3.0, 0.0) ** 2  # no spinning in place
+            - 1e-4 * ((s["dwhl"] - self.dwhl_prev) ** 2).sum(1)  # wheel speed jumps = chatter / slip
+            - ACT_RATE * ((a - self.act) ** 2).sum(1)
+            - DHIP_PEN * (s["dhip"] ** 2).sum(1)
+            - 0.5 * (tau**2).sum(1) / TPK_W**2 * 0.1
+        )
+        if _POS:  # stay where the commands say (narrow + wide term each, as for the speeds)
             ex, ey = self.pos_err[:, 0], self.pos_err[:, 1]
             r = r + (0.8 * np.exp(-(ex / 0.05) ** 2) + 0.4 * (1.0 - np.abs(ex) / S.POS_X_MAX)
                      + 0.4 * np.exp(-(ey / 0.15) ** 2) + 0.2 * (1.0 - np.abs(ey) / S.POS_YAW_MAX))
-        if STILL_W:                                      # standing still: no swaying, no rolling, on the spot (narrow + wide each)
+        if STILL_W:  # standing still: no swaying, no rolling, on the spot (narrow + wide each)
             still = (np.abs(self.cmd[:, 0:2]).sum(1) == 0) & (np.abs(self.cmd_t[:, 0:2]).sum(1) == 0)
             q, wm = np.abs(s["w_b"][:, 1]), np.abs(s["dwhl"].mean(1))
-            r = r + STILL_W * still * (0.4 * np.exp(-(q / STILL_Q) ** 2) + 0.3 * np.clip(1.0 - q / (10 * STILL_Q), 0.0, None)
-                                       + 0.4 * np.exp(-(wm / STILL_WH) ** 2) + 0.3 * np.clip(1.0 - wm / (10 * STILL_WH), 0.0, None)
-                                       + (0.4 * np.exp(-(self.pos_err[:, 0] / STILL_X) ** 2) if _POS else 0.0))
+            r = r + STILL_W * still * (
+                0.4 * np.exp(-((q / STILL_Q) ** 2))
+                + 0.3 * np.clip(1.0 - q / (10 * STILL_Q), 0.0, None)
+                + 0.4 * np.exp(-((wm / STILL_WH) ** 2))
+                + 0.3 * np.clip(1.0 - wm / (10 * STILL_WH), 0.0, None)
+                + (0.4 * np.exp(-((self.pos_err[:, 0] / STILL_X) ** 2)) if _POS else 0.0)
+            )
         fell = (s["g_b"][:, 2] > -0.6) | (s["z"] < 0.07) | bad   # tilted > ~53 deg or body down
         timeout = self.t >= self.max_t
         r = np.where(fell, -10.0, r) * DT * 10.0
@@ -540,10 +581,19 @@ class ChickEnv:
                 self.state[pi, self.i_qvel:self.i_qvel + 2] = qv
                 self.t_push[pi] = self.rng.uniform(3.0, 7.0, len(pi))
         done = fell | timeout
-        info = dict(fell=fell, timeout=timeout & ~fell, v_err=np.abs(e_v), w_err=np.abs(e_w), h_err=np.abs(e_h),
-                    a_step=np.abs(a - a_prev).mean(1), still_q=np.abs(s["w_b"][:, 1]), still_w=np.abs(s["dwhl"].mean(1)),
-                    still=(np.abs(self.cmd[:, 0:2]).sum(1) == 0),
-                    x_err=np.abs(self.pos_err[:, 0]), yaw_err=np.abs(self.pos_err[:, 1]))
+        info = dict(
+            fell=fell,
+            timeout=timeout & ~fell,
+            v_err=np.abs(e_v),
+            w_err=np.abs(e_w),
+            h_err=np.abs(e_h),
+            a_step=np.abs(a - a_prev).mean(1),
+            still_q=np.abs(s["w_b"][:, 1]),
+            still_w=np.abs(s["dwhl"].mean(1)),
+            still=(np.abs(self.cmd[:, 0:2]).sum(1) == 0),
+            x_err=np.abs(self.pos_err[:, 0]),
+            yaw_err=np.abs(self.pos_err[:, 1]),
+        )
         term = (self.obs(), self.priv(s)) if done.any() else None
         self.reset_idx(np.where(done)[0])
         return self.obs(), r.astype(np.float32), done, info, term

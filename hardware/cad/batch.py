@@ -2,17 +2,38 @@
 hardware/cad/print_orient.py (bed face at z = 0, long side along x, unit mm), a Chinese sheet (README.md) and a zip.
 Every part must exist, have an orientation and a fill entry, and keep its volume; the bed face of each turned STL
 is compared with print_check's contact (mean area of its first two voxel layers) at the same layer heights.
-Run: venv python hardware/cad/batch.py <dir> <title> <part,part,...>  ->  hardware/batches/<dir>/ + hardware/batches/<dir>.zip"""
-import json, os, shutil, sys, zipfile
+Run: venv python hardware/cad/batch.py <dir> <title> <part,part,...>  ->  hardware/batches/<dir>/ +
+hardware/batches/<dir>.zip"""
+
+import json
+import os
+import shutil
+import sys
+import zipfile
 import numpy as np
 import trimesh
 import print_orient as PO
 from print_check import rot_down
 
-NAMES = {"chassis": "底盘", "head_tray": "头部托板（装 K1）", "thigh": "大腿", "link": "连杆", "calf": "小腿", "hub": "轮毂",
-         "tyre": "轮胎", "shell_upper": "头盖", "shell_lower": "身体", "wing": "翅膀", "tuft": "头顶毛", "beak": "嘴",
-         "tail_hatch": "尾门", "eye_holder": "眼睛支架", "pocket": "侧挡板",
-         "coupon_holes": "公差试块：孔板", "coupon_rings": "公差试块：圆环"}
+NAMES = {
+    "chassis": "底盘",
+    "head_tray": "头部托板（装 K1）",
+    "thigh": "大腿",
+    "link": "连杆",
+    "calf": "小腿",
+    "hub": "轮毂",
+    "tyre": "轮胎",
+    "shell_upper": "头盖",
+    "shell_lower": "身体",
+    "wing": "翅膀",
+    "tuft": "头顶毛",
+    "beak": "嘴",
+    "tail_hatch": "尾门",
+    "eye_holder": "眼睛支架",
+    "pocket": "侧挡板",
+    "coupon_holes": "公差试块：孔板",
+    "coupon_rings": "公差试块：圆环",
+}
 COUPON_ZH = {  # no: (English text in build/coupon_map.json must start with this, Chinese)
     "1": ("D4.1 through", "D4.1 通孔：转轴孔，用 4.1 钻头铰过后 D4 台阶螺丝能转、不晃"),
     "2": ("D4.1 x 6.7", "D4.1 深 6.7：M3x4 热熔螺母（龙骨 / 桅杆 / U 凸台的深孔），压到和表面平"),
@@ -67,7 +88,8 @@ def turned(name, d, source="build/stl"):
 
 
 def layer_area(m, z):
-    """Area of the section at height z (Green's theorem; each segment turned so its face normal points right = outside)."""
+    """Area of the section at height z (Green's theorem; each segment turned so its face normal points right =
+    outside)."""
     seg, fi = trimesh.intersections.mesh_plane(m, [0, 0, 1], [0, 0, z], return_faces=True)
     if len(seg) == 0:
         return 0.0
@@ -108,30 +130,57 @@ def main():
         row = dict(no=i, file=fn, name=zh_name(n), mat=mat, g=g, size="%.0f x %.0f x %.0f" % tuple(m.extents),
                    fill=PO.fill(n), bed=bed, sup=sup, bed_mm2=bed_mm2, ref=ref)
         (coupons if n.startswith("coupon") else rows).append(row)
-        print("%-22s %-8s %6.1f g  %-16s bed %7.1f mm2 (print_check %s)" % (fn, mat, g, row["size"], bed_mm2, ref), flush=True)
+        print(
+            "%-22s %-8s %6.1f g  %-16s bed %7.1f mm2 (print_check %s)" % (fn, mat, g, row["size"], bed_mm2, ref),
+            flush=True,
+        )
     pla = sum(r["g"] for r in rows if r["mat"] == "PLA")
     tpu = sum(r["g"] for r in rows if r["mat"] != "PLA")
     cg = sum(r["g"] for r in coupons)
-    L = ["# 小鸡轮腿 · %s" % title, "", "按表中方向打印。先在车外确认 K1 接口与托板支柱间隙。", "",
-         "- 共 %d 个文件，每个文件打 1 件：PLA 约 %.0f g（另有试块约 %.0f g），TPU 95A 约 %.0f g。" % (len(parts), pla, cg, tpu),
-         "- STL 已经按打印方向摆好，贴床面在 z = 0，单位 mm。导入后不要旋转、不要缩放。",
-         "- 通用：0.4 喷嘴，0.2 层高。支撑按表里每个件写的来。",
-         "- 孔大了或小了，调切片软件的 X-Y 孔洞补偿，不要改模型。", ""]
+    L = [
+        "# 小鸡轮腿 · %s" % title,
+        "",
+        "按表中方向打印。先在车外确认 K1 接口与托板支柱间隙。",
+        "",
+        "- 共 %d 个文件，每个文件打 1 件：PLA 约 %.0f g（另有试块约 %.0f g），TPU 95A 约 %.0f g。"
+        % (len(parts), pla, cg, tpu),
+        "- STL 已经按打印方向摆好，贴床面在 z = 0，单位 mm。导入后不要旋转、不要缩放。",
+        "- 通用：0.4 喷嘴，0.2 层高。支撑按表里每个件写的来。",
+        "- 孔大了或小了，调切片软件的 X-Y 孔洞补偿，不要改模型。",
+        "",
+    ]
     if coupons:
         L += ["## 第 1 步：打印公差试块并试装", "",
               "| 文件 | 名称 | 材料 | 墙 / 填充 | 尺寸 mm |", "|---|---|---|---|---|"]
         L += ["| %s | %s | %s | %s | %s |" % (r["file"], r["name"], r["mat"], r["fill"], r["size"]) for r in coupons]
-        L += ["", "孔板上切了斜角的那个角是 1 号孔，第一排 1-6，第二排 7-11；三个圆环按孔径分：A 最大（D46.4）、B 中间（D43.2）、C 最小（D20.2）。", "",
-              "| 编号 | 尺寸 / 试装要求 |", "|---|---|"]
+        L += [
+            "",
+            "孔板上切了斜角的那个角是 1 号孔，第一排 1-6，第二排 7-11；"
+            "三个圆环按孔径分：A 最大（D46.4）、B 中间（D43.2）、C 最小（D20.2）。",
+            "",
+            "| 编号 | 尺寸 / 试装要求 |",
+            "|---|---|",
+        ]
         for c in cmap:
             en, zh = COUPON_ZH[c["no"]]
             assert c["what"].startswith(en), (c["no"], c["what"])
             L.append("| %s | %s |" % (c["no"], zh))
-        L += ["", "试装合格后再打印结构件。孔径偏差较大时，调整切片软件的 X-Y 孔洞补偿，重新打试块验证。", "", "## 第 2 步：零件", ""]
-    L += ["| 文件 | 名称 | 材料 | g | 打印尺寸 mm（长 x 宽 x 高） | 墙 / 填充 | 贴床面（已摆好，核对用） | 支撑 / 注意 |",
-          "|---|---|---|---|---|---|---|---|"]
-    L += ["| %s | %s | %s | %.1f | %s | %s | %s | %s |" % (r["file"], r["name"], r["mat"], r["g"], r["size"], r["fill"], r["bed"], r["sup"])
-          for r in rows]
+        L += [
+            "",
+            "试装合格后再打印结构件。孔径偏差较大时，调整切片软件的 X-Y 孔洞补偿，重新打试块验证。",
+            "",
+            "## 第 2 步：零件",
+            "",
+        ]
+    L += [
+        "| 文件 | 名称 | 材料 | g | 打印尺寸 mm（长 x 宽 x 高） | 墙 / 填充 | 贴床面（已摆好，核对用） | 支撑 / 注意 |",
+        "|---|---|---|---|---|---|---|---|",
+    ]
+    L += [
+        "| %s | %s | %s | %.1f | %s | %s | %s | %s |"
+        % (r["file"], r["name"], r["mat"], r["g"], r["size"], r["fill"], r["bed"], r["sup"])
+        for r in rows
+    ]
     if tpu:
         L += ["", "轮胎用 TPU 95A 单独打。"]
     L += ["", "去除支撑并清理孔内残渣。按试块结果用 4.1 mm 钻头修整转轴孔，检查台阶螺丝能否顺畅转动。", ""]

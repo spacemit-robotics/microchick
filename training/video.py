@@ -45,9 +45,32 @@ def main():
     cam = mujoco.MjvCamera()
     cam.type = mujoco.mjtCamera.mjCAMERA_FREE
     cam.distance, cam.azimuth, cam.elevation = 0.9, 135.0, -12.0
-    ff = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", "%dx%d" % (W, H),
-                           "-r", str(FPS), "-i", "-", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "20", out],
-                          stdin=subprocess.PIPE)
+    ff = subprocess.Popen(
+        [
+            "ffmpeg",
+            "-y",
+            "-loglevel",
+            "error",
+            "-f",
+            "rawvideo",
+            "-pix_fmt",
+            "rgb24",
+            "-s",
+            "%dx%d" % (W, H),
+            "-r",
+            str(FPS),
+            "-i",
+            "-",
+            "-c:v",
+            "libx264",
+            "-pix_fmt",
+            "yuv420p",
+            "-crf",
+            "20",
+            out,
+        ],
+        stdin=subprocess.PIPE,
+    )
     log, nxt, pushes, falls = [], 0.0, list(PUSHES), 0
     look = np.zeros(3)
     for step in range(round(T_END / DT)):
@@ -63,19 +86,31 @@ def main():
         s = env.measure(env.state)
         if info["fell"][0]:
             falls += 1
-        log.append((t, *cmd, s["v_fwd"][0], s["wz"][0], s["z"][0], np.degrees(np.arcsin(np.clip(s["g_b"][0, 0], -1, 1)))))
+        log.append(
+            (t, *cmd, s["v_fwd"][0], s["wz"][0], s["z"][0], np.degrees(np.arcsin(np.clip(s["g_b"][0, 0], -1, 1))))
+        )
         if t >= nxt:
             d.qpos[:] = s["qpos"][0]
             mujoco.mj_forward(m, d)
-            look = d.xpos[m.body("base_link").id].copy() if t < 0.02 else 0.9 * look + 0.1 * d.xpos[m.body("base_link").id]
+            look = (
+                d.xpos[m.body("base_link").id].copy() if t < 0.02 else 0.9 * look + 0.1 * d.xpos[m.body("base_link").id]
+            )
             cam.lookat[:] = [look[0], look[1], 0.12]
             r.update_scene(d, camera=cam)
             img = Image.fromarray(r.render())
             g = ImageDraw.Draw(img)
             g.rectangle([8, 8, 470, 92], fill=(255, 255, 255))
             g.text((16, 14), "t %5.2f s   %s" % (t, "FELL" if falls else ""), fill=(0, 0, 0))
-            g.text((16, 34), "cmd  vx %+.2f m/s   wz %+.2f rad/s   h %.0f mm" % (cmd[0], cmd[1], cmd[2] * 1000), fill=(0, 0, 0))
-            g.text((16, 54), "real vx %+.2f m/s   wz %+.2f rad/s   h %.0f mm" % (s["v_fwd"][0], s["wz"][0], s["z"][0] * 1000), fill=(0, 0, 0))
+            g.text(
+                (16, 34),
+                "cmd  vx %+.2f m/s   wz %+.2f rad/s   h %.0f mm" % (cmd[0], cmd[1], cmd[2] * 1000),
+                fill=(0, 0, 0),
+            )
+            g.text(
+                (16, 54),
+                "real vx %+.2f m/s   wz %+.2f rad/s   h %.0f mm" % (s["v_fwd"][0], s["wz"][0], s["z"][0] * 1000),
+                fill=(0, 0, 0),
+            )
             if any(abs(t - p[0]) < 0.4 for p in PUSHES):
                 g.text((16, 74), "PUSH", fill=(200, 0, 0))
             ff.stdin.write(np.asarray(img).tobytes())
@@ -86,7 +121,9 @@ def main():
     if ff.wait():
         raise RuntimeError("ffmpeg failed")
     L = np.array(log)
-    np.savetxt(out.replace(".mp4", ".csv"), L, delimiter=",", fmt="%.4f", header="t,cmd_vx,cmd_wz,cmd_h,vx,wz,z,pitch_deg")
+    np.savetxt(
+        out.replace(".mp4", ".csv"), L, delimiter=",", fmt="%.4f", header="t,cmd_vx,cmd_wz,cmd_h,vx,wz,z,pitch_deg"
+    )
     for a, b in zip([row[0] for row in SCHEDULE], [row[0] for row in SCHEDULE[1:]] + [T_END]):
         w = (L[:, 0] > a + min(1.0, (b - a) / 2)) & (L[:, 0] <= b)
         print("%5.1f-%5.1f s  cmd %+.2f %+.2f %.4f  ->  vx %+.3f  wz %+.3f  z %.4f  pitch %+.1f" % (

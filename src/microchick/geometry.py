@@ -77,7 +77,8 @@ def leg_pose_theta(theta):
 
 def leg_pose(z_axle, lo=math.radians(-43.0), hi=math.radians(17.0)):
     """Pose with the wheel axle at z_axle (below the hip), by bisection on theta."""
-    f = lambda t: leg_pose_theta(t)["W"][1] - z_axle
+    def f(t):
+        return leg_pose_theta(t)["W"][1] - z_axle
     a, b = lo, hi
     fa = f(a)
     for _ in range(80):

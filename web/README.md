@@ -1,6 +1,10 @@
 # 浏览器仿真
 
-在仓库根目录执行以下命令。需要 Python 3.10 或更新版本、Node.js 22 和 npm。
+[打开 Microchick 在线仿真](https://spacemit-robotics.github.io/microchick/)，无需安装。用方向键行驶，按 `J` 跳跃，整机站稳后按 `F` 体验后倒起身。仿真在浏览器本地运行，不连接实机。
+
+## 本地运行
+
+需要 Python 3.10 或更新版本、Node.js 22 和 npm。在仓库根目录执行以下命令。
 
 ```sh
 python -m pip install -e '.[sim,test]'
@@ -8,6 +12,8 @@ sh scripts/run_web.sh
 ```
 
 首次运行会下载并校验 v5、v9a 和 v13p4 三份权重，安装前端依赖并导出场景。启动后会自动打开浏览器。如果页面没有打开，请在运行脚本的电脑上访问终端显示的地址。默认端口被占用时，脚本会自动选择空闲端口。按 `Ctrl+C` 停止终端里的仿真服务。
+
+## 操作指南
 
 | 操作 | 按键或手势 |
 | --- | --- |
@@ -65,6 +71,8 @@ sh scripts/test_web.sh
 控制核心在 [src/chick.js](src/chick.js)，渲染与输入在 [src/main.js](src/main.js)。需要联调实机状态机和 CAN / IMU 协议时，使用 `bash scripts/run_sim.sh`。
 
 ## 打包静态站点
+
+主仓库的 [GitHub Actions](../.github/workflows/ci.yml) 会在 `/microchick/` 路径下测试解压后的站点。`main` 分支通过回归测试后，自动将同一份站点发布到 GitHub Pages。
 
 在仓库根目录运行以下命令，生成 `build/microchick-pages.zip`。网页包包含仿真场景、三份策略、网格和浏览器运行依赖，可部署到 GitHub Pages 等静态站点。访问者只需要浏览器。
 

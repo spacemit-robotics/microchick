@@ -6,14 +6,20 @@ def closest_pt_tri(p, a, b, c):
     """p (N,3); a,b,c (N,3) -> closest points (N,3). Ericson, vectorised."""
     ab, ac, ap = b - a, c - a, p - a
     d1, d2 = (ab * ap).sum(1), (ac * ap).sum(1)
-    bp = p - b; d3, d4 = (ab * bp).sum(1), (ac * bp).sum(1)
-    cp = p - c; d5, d6 = (ab * cp).sum(1), (ac * cp).sum(1)
-    va = d3 * d6 - d5 * d4; vb = d5 * d2 - d1 * d6; vc = d1 * d4 - d3 * d2
+    bp = p - b
+    d3, d4 = (ab * bp).sum(1), (ac * bp).sum(1)
+    cp = p - c
+    d5, d6 = (ab * cp).sum(1), (ac * cp).sum(1)
+    va = d3 * d6 - d5 * d4
+    vb = d5 * d2 - d1 * d6
+    vc = d1 * d4 - d3 * d2
     out = np.empty_like(p)
     done = np.zeros(len(p), bool)
     def put(mask, val):
         m = mask & ~done
-        out[m] = val[m]; done[m] = True
+        out[m] = val[m]
+        done[m] = True
+
     put((d1 <= 0) & (d2 <= 0), a)
     put((d3 >= 0) & (d4 <= d3), b)
     v = np.where(d1 - d3 != 0, d1 / np.where(d1 - d3 != 0, d1 - d3, 1), 0)
@@ -48,7 +54,9 @@ class Mesh:
         # hit any triangle above the query, so only limit its x/y extent.
         pad = max(reach, 0.014)  # include the ray offset even at very small search radii
         low, high = pts[near].min(0) - pad, pts[near].max(0) + pad
-        keep = (self.lo[:, 0] < high[0]) & (self.hi[:, 0] > low[0]) & (self.lo[:, 1] < high[1]) & (self.hi[:, 1] > low[1])
+        keep = (
+            (self.lo[:, 0] < high[0]) & (self.hi[:, 0] > low[0]) & (self.lo[:, 1] < high[1]) & (self.hi[:, 1] > low[1])
+        )
         lo, hi, tris = self.lo[keep], self.hi[keep], self.t[keep]
         for i in np.nonzero(near)[0]:
             p = pts[i]

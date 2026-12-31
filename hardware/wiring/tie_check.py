@@ -1,7 +1,6 @@
 """Zip-tie / tape wraps round the calf and thigh: strap points vs every other part over the stroke. Read-only."""
-import math, os
 import numpy as np
-from wlib import *
+from wlib import P, S0, apply, assembly_meshes, poses, xform
 from geom import Mesh
 S, K, W, C = (np.array(S0[k]) for k in ("S", "K", "W", "C"))
 meshes = {n: (link, Mesh(tr)) for n, link, tr in assembly_meshes()}
@@ -17,8 +16,10 @@ def ring(c, d, hw, y0, y1, k=10):
         q = c + sg * (hw + T) * nrm
         pts += [[q[0], y, q[1]] for y in np.linspace(y0, y1, 5)]
     return np.array(pts)
-u = (K - W) / np.linalg.norm(K - W); L = np.linalg.norm(K - W)
-dT = (K - S) / np.linalg.norm(K - S); LT = np.linalg.norm(K - S)
+u = (K - W) / np.linalg.norm(K - W)
+L = np.linalg.norm(K - W)
+dT = (K - S) / np.linalg.norm(K - S)
+LT = np.linalg.norm(K - S)
 cands = []
 for dk in (20, 25, 30, 35, 45, 60, 80, 95):               # calf, distance from K towards W
     d = L - dk
